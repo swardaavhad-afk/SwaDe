@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-28: Phase 2 verified live
+
+### Added
+- `/auth/confirm` token-hash link handler (works across devices; enables testing without sending email).
+- `scripts/lib/cdp.mjs` CDP driver and `scripts/e2e-auth.mjs` (`npm run test:e2e-auth`), a 15-step browser journey.
+
+### Verified
+- Migration applied to `hhlsidbenfiqmhekmzgb`. `npm run test:rls` 13/13, `npm run test:e2e-auth` 15/15.
+
 ## 2026-11-28: Phase 2 (authentication, code complete)
 
 ### Added

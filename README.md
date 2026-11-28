@@ -2,7 +2,7 @@
 
 **You ask. We make it happen.** An AI-powered task execution and orchestration platform, starting in India.
 
-> Status: early development. Phases 0–1 complete. Phase 2 (accounts) is code complete and awaiting live verification.
+> Status: early development. Phases 0–2 complete (public site, accounts and onboarding verified live).
 > The AI engine and task execution are not built yet. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## Quick start
@@ -23,6 +23,8 @@ npm run dev                  # http://localhost:3000
 | `npm run build` / `npm start` | Production build / serve |
 | `npm run check` | Typecheck + lint + unit tests |
 | `npm test` | Unit tests (Vitest) |
+| `npm run test:rls` | RLS integration test against Supabase (needs service-role key) |
+| `npm run test:e2e-auth` | Browser auth journey (needs a running server + service-role key) |
 | `node scripts/screenshot.mjs <url> <out.png> [w] [h]` | Responsive screenshot using local Chrome |
 
 ## Documentation

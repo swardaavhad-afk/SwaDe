@@ -9,6 +9,7 @@
 | `signOutAction` | Server action | — | redirect `/` |
 | `saveOnboardingAction` | Server action (auth required) | `onboardingSchema` (Indian mobile normalised to +91, coords only with consent, rounded) | redirect to safe `next` |
 | `GET /auth/callback?code&next` | Route handler | PKCE code | exchanges the code for a session cookie, then redirects. Failure → `/signin?error=link` |
+| `GET /auth/confirm?token_hash&type&next` | Route handler | token hash + allow-listed OTP type | `verifyOtp`, then redirect. Single-use. Failure → `/signin?error=link`. Works cross-device |
 
 All `next` values pass through `safeNextPath()` (same-site paths only). Email links are built from `NEXT_PUBLIC_SITE_URL`, never the Host header.
 

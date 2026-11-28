@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "test:rls": "node --env-file=.env.local scripts/test-rls.mjs"
+    "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
+    "test:e2e-auth": "node --env-file=.env.local scripts/e2e-auth.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",

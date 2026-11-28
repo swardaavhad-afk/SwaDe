@@ -5,6 +5,7 @@
 | --- | --- | --- |
 | Unit | Vitest (`src/**/*.test.ts`) | Pure domain logic: state machine, risk/approvals, intents, schemas, pricing/commission (later) |
 | Integration | `npm run test:rls` (Node script against the hosted dev project. No Docker on this machine, so no local Supabase) | RLS, triggers, constraints |
+| Browser journeys | `npm run test:e2e-auth` (`scripts/lib/cdp.mjs`, dependency-free CDP driver). Needs a running server (`BASE_URL`, default `http://localhost:3000`). Set `SHOTS_DIR` to save screenshots | Auth journey |
 | E2E | Playwright (to add in Phase 3, when there are real journeys) | Journeys 1–5 from the brief |
 | Visual / responsive | `scripts/screenshot.mjs` (CDP, local Chrome) | 390px mobile and desktop screenshots, overflow warning, scripted clicks |
 
@@ -34,8 +35,10 @@
 | `eslint` | ✅ clean |
 | `next build` | ✅ 22 routes. `/app` and `/app/settings` partial-prerender, `/auth/callback` dynamic |
 | Smoke without Supabase key | ✅ public pages 200. `/signin` shows "Sign-ups aren't open yet". No header sign-in link. `/app` streams a redirect to `/signin`. Callback with a bad code → `/signin?error=link` |
-| `npm run test:rls` | ⏳ **not run**: needs anon key, service-role key and migration applied |
-| Manual auth journey (sign up → confirm → onboard → sign out → sign in → settings) | ⏳ **not run**: same blocker |
+| `npm run test:rls` | ✅ 13/13 against live project: trigger creates rows, cross-user read/update blocked, own update allowed, role escalation denied (42501), insert/delete denied, coords without consent rejected (23514), anon reads nothing |
+| `npm run test:e2e-auth` (headless Chrome, 390px) | ✅ 15/15: header and `/start` account actions. Signed-out `/app` → `/signin`. Server-side sign-up validation. Confirmation link → onboarding prefilled. Used link rejected. Onboarding phone validation + save (+91 normalised). Draft shown on `/app`. Settings edit keeps `onboarded_at`. Onboarded user skips `/onboarding`. Sign out. Generic wrong-password error. Sign-in returns to `next`. Open redirect neutralised. Magic link. Magic-link form validation. **Sends no email**: tokens come from the admin API, and the test user is deleted afterwards |
+
+Not covered automatically: delivery of real emails (depends on Supabase SMTP) and the browser geolocation button (needs a permission prompt). Check these manually.
 
 ## Known failures
-None known. Live auth is unverified.
+None.

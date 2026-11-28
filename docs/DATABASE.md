@@ -3,7 +3,7 @@
 ## Migrations
 | File | Contents | Applied to `hhlsidbenfiqmhekmzgb` |
 | --- | --- | --- |
-| `20261128120000_profiles_and_preferences.sql` | enums `user_role`, `preferred_language`. Tables `profiles`, `user_preferences`. `set_updated_at` and `handle_new_user` triggers. RLS policies. Column grants | ❌ not yet |
+| `20261128120000_profiles_and_preferences.sql` | enums `user_role`, `preferred_language`. Tables `profiles`, `user_preferences`. `set_updated_at` and `handle_new_user` triggers. RLS policies. Column grants | ✅ 2026-11-28 (SQL Editor) |
 
 **How to apply:** Supabase Dashboard → SQL Editor → paste the file → Run. (Or, once the Supabase CLI is linked: `npx supabase db push`.)
 Applied migrations are never edited. Changes go in a new file.
