@@ -2,14 +2,22 @@ import { Check, Clock, Hand, Lock, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CAPABILITIES, type StepKind } from "@/domain/plans/capabilities";
 import { cn } from "@/lib/cn";
-import type { PlanRow, StepRow } from "@/server/tasks/queries";
+import type { ApprovalRow, PlanRow, StepRow } from "@/server/tasks/queries";
+import { ApprovalCard } from "./approval-card";
 
 /**
  * The task plan. Every step says honestly whether SwaDe can do it today, and
  * who would do it (SwaDe directly, a SwaDe team member, or you).
  */
 
-function availabilityLabel(step: StepRow): { text: string; tone: "accent" | "amber" | "neutral" } {
+function availabilityLabel(step: StepRow, approval: ApprovalRow | undefined): { text: string; tone: "accent" | "amber" | "neutral" } {
+  if (step.kind === "approve") {
+    if (approval?.status === "pending") return { text: "Waiting for your decision", tone: "amber" };
+    if (step.status === "done" || approval?.status === "approved" || approval?.status === "consumed") return { text: "Approved by you", tone: "accent" };
+    if (approval?.status === "declined") return { text: "Declined by you", tone: "neutral" };
+    if (approval?.status === "expired") return { text: "Request expired", tone: "neutral" };
+    return { text: "Waiting for earlier steps", tone: "neutral" };
+  }
   if (step.status === "done") return { text: "Done", tone: "accent" };
   if (step.availability === "available") return { text: "Ready", tone: "accent" };
   const arrives = CAPABILITIES[step.kind as StepKind]?.arrivesIn;
@@ -34,7 +42,7 @@ function noteOf(step: StepRow): string | null {
   return r && typeof r === "object" && !Array.isArray(r) && typeof r.note === "string" ? r.note : null;
 }
 
-export function PlanView({ plan }: { plan: PlanRow & { steps: StepRow[] } }) {
+export function PlanView({ plan, approvals = [] }: { plan: PlanRow & { steps: StepRow[] }; approvals?: ApprovalRow[] }) {
   const done = plan.steps.filter((s) => s.status === "done").length;
   return (
     <section aria-labelledby="plan-title" className="rounded-[1.25rem] bg-surface p-5 ring-1 ring-line sm:p-6">
@@ -48,7 +56,9 @@ export function PlanView({ plan }: { plan: PlanRow & { steps: StepRow[] } }) {
       </div>
       <ol className="mt-4 space-y-0">
         {plan.steps.map((step, i) => {
-          const label = availabilityLabel(step);
+          // Latest approval request for this step, if any.
+          const approval = approvals.find((a) => a.step_id === step.id);
+          const label = availabilityLabel(step, approval);
           const brief = briefOf(step);
           const note = noteOf(step);
           const isDone = step.status === "done";
@@ -86,6 +96,20 @@ export function PlanView({ plan }: { plan: PlanRow & { steps: StepRow[] } }) {
                   </p>
                 ) : null}
                 {note ? <p className="mt-1 text-xs text-ink-subtle">{note}</p> : null}
+                {step.kind === "approve" && !approval && !isDone ? (
+                  <p className="mt-1 text-xs text-ink-subtle">
+                    SwaDe will ask for your approval here once there&apos;s something concrete to approve, such as a provider and a price.
+                  </p>
+                ) : null}
+                {approval?.status === "pending" ? (
+                  <ApprovalCard
+                    id={approval.id}
+                    summary={approval.summary}
+                    risk={approval.risk}
+                    amountMinor={approval.amount_minor}
+                    expiresAt={approval.expires_at}
+                  />
+                ) : null}
                 {brief ? (
                   <details className="mt-2 rounded-xl bg-paper ring-1 ring-line">
                     <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-accent">View the brief</summary>

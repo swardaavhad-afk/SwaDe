@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useActionState, useState } from "react";
 import { FormAlert, TextField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -10,10 +9,11 @@ import { CheckEmail } from "./check-email";
 
 const idle: AuthFormState = { status: "idle" };
 
-export function SignInForm() {
-  const params = useSearchParams();
-  const next = params.get("next") ?? "/app";
-  const linkError = params.get("error") === "link";
+/**
+ * `next` and `linkError` come from the server page (not useSearchParams), so the
+ * form is server-rendered and works before JavaScript loads (slow phones).
+ */
+export function SignInForm({ next, linkError }: { next: string; linkError: boolean }) {
   const [mode, setMode] = useState<"password" | "link">("password");
   const [pwState, pwAction] = useActionState(signInAction, idle);
   const [linkState, linkAction] = useActionState(magicLinkAction, idle);

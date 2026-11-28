@@ -8,6 +8,7 @@ import type { TaskActor, TaskState } from "@/domain/tasks/states";
 export type UserRole = "customer" | "operator" | "admin" | "provider";
 export type PreferredLanguage = "en" | "hi";
 export type MessageRole = "user" | "assistant" | "system";
+export type ApprovalStatusDb = "pending" | "approved" | "declined" | "expired" | "revoked" | "consumed";
 // Supabase's JSON type.
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
@@ -204,6 +205,66 @@ export interface Database {
           status?: "pending" | "blocked" | "in_progress" | "done" | "skipped" | "failed";
           result?: Json | null;
         };
+        Relationships: [];
+      };
+      task_approvals: {
+        Row: {
+          id: string;
+          task_id: string;
+          step_id: string | null;
+          user_id: string;
+          action: string;
+          risk: "low" | "medium" | "high";
+          summary: string;
+          details: Json | null;
+          amount_minor: number | null;
+          currency: "INR";
+          status: ApprovalStatusDb;
+          expires_at: string;
+          decided_at: string | null;
+          consumed_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          task_id: string;
+          step_id?: string | null;
+          user_id: string;
+          action: string;
+          risk: "low" | "medium" | "high";
+          summary: string;
+          details?: Json | null;
+          amount_minor?: number | null;
+          expires_at: string;
+        };
+        Update: { status?: ApprovalStatusDb };
+        Relationships: [];
+      };
+      tool_runs: {
+        Row: {
+          id: string;
+          user_id: string;
+          task_id: string;
+          step_id: string | null;
+          approval_id: string | null;
+          tool_id: string;
+          action_kind: string | null;
+          outcome: "success" | "failed" | "refused";
+          reason: string | null;
+          duration_ms: number | null;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          task_id: string;
+          step_id?: string | null;
+          approval_id?: string | null;
+          tool_id: string;
+          action_kind?: string | null;
+          outcome: "success" | "failed" | "refused";
+          reason?: string | null;
+          duration_ms?: number | null;
+        };
+        Update: never;
         Relationships: [];
       };
       ai_usage: {

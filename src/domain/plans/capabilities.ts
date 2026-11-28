@@ -40,8 +40,9 @@ export const CAPABILITIES: Record<StepKind, Capability> = {
   confirm_requirements: { mode: "direct", availability: "available", arrivesIn: null, action: "organize_information" },
   prepare_brief: { mode: "direct", availability: "available", arrivesIn: null, action: "prepare_quotation_request" },
   check_support: { mode: "direct", availability: "available", arrivesIn: null, action: "organize_information" },
-  // Approval UI and records arrive with the execution engine.
-  approve: { mode: "direct", availability: "coming_soon", arrivesIn: "Approvals (Phase 6)", action: null },
+  // Approvals exist (Phase 6). An approval step is decided by the user, and only once
+  // SwaDe has something concrete to approve (the gated action must be able to run).
+  approve: { mode: "direct", availability: "available", arrivesIn: null, action: null },
   // Need real providers / people: not available yet.
   find_providers: { mode: "direct", availability: "not_available", arrivesIn: "Provider discovery (Phase 7)", action: "search" },
   compare_options: { mode: "direct", availability: "not_available", arrivesIn: "Provider discovery (Phase 7)", action: "compare" },

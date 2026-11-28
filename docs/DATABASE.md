@@ -7,6 +7,7 @@
 | `20261128150000_tasks_and_messages.sql` | enums `task_state`, `message_role`, `task_actor`. Tables `task_state_transitions` (seeded), `tasks`, `task_messages`, `task_events`. Triggers: insert forces `CREATED`, transition enforcement + `closed_at`, message owner/closed check, events append-only (updates). RLS + grants | ✅ 2026-11-28 |
 | `20261128170000_ai_engine.sql` | `tasks.requirements`, `tasks.requirements_complete`, table `ai_usage` (server-only) | ✅ 2026-11-28 |
 | `20261128190000_task_plans.sql` | enums `plan_status`, `execution_mode`, `step_availability`, `step_status`. Tables `task_plans`, `task_steps`. One-active-plan index, owner-consistency triggers, capability/approval CHECK constraints, RLS (owner read) | ✅ 2026-11-28 |
+| `20261128210000_execution_and_approvals.sql` | Transition `AWAITING_APPROVAL → PLANNED`. Enum `approval_status`. Tables `task_approvals` (guard trigger: start pending, immutable scope, forward-only status, no approval after expiry, decided_at/consumed_at; one pending per step) and `tool_runs` (append-only). RLS owner read | ✅ 2026-11-28 |
 
 **How to apply:** Supabase Dashboard → SQL Editor → paste the file → Run. (Or, once the Supabase CLI is linked: `npx supabase db push`.)
 Applied migrations are never edited. Changes go in a new file.
@@ -28,6 +29,12 @@ Applied migrations are never edited. Changes go in a new file.
 
 Rows for both tables are created by the `on_auth_user_created` trigger (`security definer`, empty `search_path`). Checked by `npm run test:rls` (13 checks).
 
+## Phase 6 tables
+| Table | Purpose | RLS / grants |
+| --- | --- | --- |
+| `task_approvals` | What the user is asked to approve: action, risk, summary (verbatim), details, amount (paise), expiry, status, decided/consumed time | Owner select. No user writes. Decisions go through a server action, then the system writer, re-checked by the trigger |
+| `tool_runs` | Audit of every execution attempt: tool, action, approval used, outcome, refusal reason, duration | Owner select. No user writes. Append-only for everyone |
+
 ## Phase 5 tables
 | Table | Purpose | RLS / grants |
 | --- | --- | --- |
@@ -45,7 +52,6 @@ Rows for both tables are created by the `on_auth_user_created` trigger (`securit
 
 ## Planned (later phases)
 - **Later in 3.x**: `task_attachments` (private Storage bucket).
-- **Phase 6**: `task_approvals` (mirrors `ApprovalRecord`), `tool_runs` (audit of every tool execution).
 - **Phases 7–9**: `providers`, `provider_services`, `provider_areas`, `provider_sources` (attribution), `quotations`, `quotation_items`, `bookings`, `booking_events`.
 - **Phases 10–11**: `operator_assignments`, `operator_notes`, `provider_documents` (private bucket), `provider_verifications`.
 - **Phases 12–14**: `payments`, `refunds`, `commissions`, `subscriptions`, `notifications`, `notification_preferences`, `reviews`, `disputes`.

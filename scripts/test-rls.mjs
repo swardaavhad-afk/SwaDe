@@ -245,6 +245,76 @@ try {
       const { data: otherPlan } = await b.client.from("task_plans").select("id").eq("id", plan.id);
       const { data: otherSteps } = await b.client.from("task_steps").select("id").eq("plan_id", plan.id);
       check("owner reads own plan; others cannot read plan or steps", ownPlan?.length === 1 && otherPlan?.length === 0 && otherSteps?.length === 0);
+
+      // -------------------------------------------- approvals + tool runs (Phase 6)
+      const { error: apTableErr } = await admin.from("task_approvals").select("id").limit(1);
+      if (apTableErr?.code === "PGRST205") {
+        console.log("SKIP  approval checks: execution migration not applied yet");
+      } else {
+        const future = new Date(Date.now() + 3600_000).toISOString();
+        const base = { task_id: openTask.id, user_id: a.id, action: "send_quotation_request", risk: "medium", summary: "Send the brief to 3 painters", expires_at: future };
+
+        const { error: userApErr } = await a.client.from("task_approvals").insert(base);
+        check("users cannot create approval requests", Boolean(userApErr), userApErr?.code);
+
+        const { error: preApprovedErr } = await admin.from("task_approvals").insert({ ...base, status: "approved" });
+        check("approvals must start pending", Boolean(preApprovedErr), preApprovedErr?.code);
+
+        // Linked to a real step, so the account-deletion cascade below also covers step links.
+        const { data: ap, error: apErr } = await admin.from("task_approvals").insert({ ...base, step_id: okStep.id }).select("id").single();
+        check("system writer can request an approval", !apErr, apErr?.message);
+
+        await a.client.from("task_approvals").update({ status: "approved" }).eq("id", ap.id);
+        const { data: stillPending } = await admin.from("task_approvals").select("status").eq("id", ap.id).single();
+        check("users cannot decide approvals directly", stillPending.status === "pending");
+
+        const { error: scopeErr } = await admin.from("task_approvals").update({ amount_minor: 999 }).eq("id", ap.id);
+        check("an approval's scope can't change after creation", scopeErr?.code === "42501", scopeErr?.code);
+
+        const { error: skipErr } = await admin.from("task_approvals").update({ status: "consumed" }).eq("id", ap.id);
+        check("a pending approval can't be consumed", skipErr?.code === "23514", skipErr?.code);
+
+        const { data: approved, error: approveErr } = await admin
+          .from("task_approvals")
+          .update({ status: "approved" })
+          .eq("id", ap.id)
+          .select("status, decided_at")
+          .single();
+        check("approving records the decision time", !approveErr && approved?.decided_at !== null, approveErr?.code);
+
+        await admin.from("task_approvals").update({ status: "consumed" }).eq("id", ap.id);
+        const { error: reuseErr } = await admin.from("task_approvals").update({ status: "approved" }).eq("id", ap.id);
+        check("a consumed approval can't be used again", reuseErr?.code === "23514", reuseErr?.code);
+
+        // Expired: create with a short expiry, wait past it, then try to approve.
+        const { data: shortAp } = await admin
+          .from("task_approvals")
+          .insert({ ...base, expires_at: new Date(Date.now() + 1500).toISOString() })
+          .select("id")
+          .single();
+        await new Promise((r) => setTimeout(r, 2500));
+        const { error: expiredErr } = await admin.from("task_approvals").update({ status: "approved" }).eq("id", shortAp.id);
+        check("an expired approval can't be approved (database check)", expiredErr?.code === "23514", expiredErr?.code);
+
+        const { data: otherAp } = await b.client.from("task_approvals").select("id").eq("id", ap.id);
+        check("other users cannot read approvals", otherAp?.length === 0);
+
+        const { error: userRunErr } = await a.client
+          .from("tool_runs")
+          .insert({ user_id: a.id, task_id: openTask.id, tool_id: "forged", outcome: "success" });
+        check("users cannot write tool runs", Boolean(userRunErr), userRunErr?.code);
+
+        const { data: run } = await admin
+          .from("tool_runs")
+          .insert({ user_id: a.id, task_id: openTask.id, step_id: okStep.id, approval_id: ap.id, tool_id: "prepare_brief", outcome: "success" })
+          .select("id")
+          .single();
+        const { error: runEditErr } = await admin.from("tool_runs").update({ outcome: "failed" }).eq("id", run.id);
+        check("tool runs are append-only (even for the system writer)", runEditErr?.code === "42501", runEditErr?.code);
+
+        const { data: otherRuns } = await b.client.from("tool_runs").select("id").eq("task_id", openTask.id);
+        check("other users cannot read tool runs", otherRuns?.length === 0);
+      }
     }
 
     const { data: anonTasks } = await anonClient.from("tasks").select("id");

@@ -1,5 +1,5 @@
 import "server-only";
-import { checkTransition } from "@/domain/tasks/state-machine";
+import { checkTransition, type TransitionContext } from "@/domain/tasks/state-machine";
 import type { TaskActor, TaskState } from "@/domain/tasks/states";
 import type { Json } from "@/lib/supabase/database.types";
 import { systemWriter } from "@/server/system/admin-client";
@@ -19,9 +19,11 @@ export async function transitionTask(params: {
   actor: TaskActor;
   type: string;
   data?: Json;
+  /** Evidence for guarded transitions (approval on record, completion evidence). */
+  context?: Omit<TransitionContext, "actor">;
 }): Promise<boolean> {
   const { taskId, userId, from, to, actor, type, data } = params;
-  const check = checkTransition(from, to, { actor });
+  const check = checkTransition(from, to, { actor, ...params.context });
   if (!check.ok) {
     console.error(`[tasks] blocked transition ${from}→${to}: ${check.reason}`);
     return false;

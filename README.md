@@ -2,7 +2,7 @@
 
 **You ask. We make it happen.** An AI-powered task execution and orchestration platform, starting in India.
 
-> Status: early development. Phases 0–3 and 5 (task plans) verified live. Phase 4 (AI assistant, Gemini or Anthropic) is built; a live AI reply awaits an eligible Gemini project.
+> Status: early development. Phases 0–3, 5 (task plans) and 6 (approvals + execution engine) verified live. Phase 4 (AI assistant, Gemini or Anthropic) is built; a live AI reply awaits an eligible Gemini project.
 > The AI engine and task execution are not built yet. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## Quick start

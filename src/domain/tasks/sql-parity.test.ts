@@ -23,9 +23,12 @@ describe("SQL ↔ TypeScript task state parity", () => {
   });
 
   it("seeded transitions equal TRANSITIONS", () => {
-    const block = /-- BEGIN TRANSITIONS[\s\S]*?-- END TRANSITIONS/.exec(sql);
-    expect(block).not.toBeNull();
-    const pairs = new Set([...block![0].matchAll(/\('([A-Z_]+)',\s*'([A-Z_]+)'\)/g)].map((x) => `${x[1]}>${x[2]}`));
+    // Transitions may be added across several migrations: collect every BEGIN/END block.
+    const blocks = [...sql.matchAll(/-- BEGIN TRANSITIONS[\s\S]*?-- END TRANSITIONS/g)].map((m) => m[0]);
+    expect(blocks.length).toBeGreaterThan(0);
+    const pairs = new Set(
+      blocks.flatMap((b) => [...b.matchAll(/\('([A-Z_]+)',\s*'([A-Z_]+)'\)/g)].map((x) => `${x[1]}>${x[2]}`)),
+    );
     const expected = new Set(
       Object.entries(TRANSITIONS).flatMap(([from, tos]) => tos.map((to) => `${from}>${to}`)),
     );

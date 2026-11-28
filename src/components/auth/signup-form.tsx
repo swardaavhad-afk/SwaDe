@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 import { FormAlert, TextField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -10,8 +9,8 @@ import { CheckEmail } from "./check-email";
 
 const idle: AuthFormState = { status: "idle" };
 
-export function SignUpForm() {
-  const next = useSearchParams().get("next") ?? "/app";
+/** `next` comes from the server page so the form is server-rendered (works before JS loads). */
+export function SignUpForm({ next }: { next: string }) {
   const [state, action] = useActionState(signUpAction, idle);
 
   if (state.status === "check_email") return <CheckEmail email={state.email} purpose="confirm" />;

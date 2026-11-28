@@ -42,6 +42,17 @@ export async function saveRequirements(params: {
     return { ok: false, code: "CONFLICT", message: "SwaDe can't plan this kind of request yet." };
   }
 
+  // Once an approval is pending or work has started, the details are what was
+  // approved: changing them would silently change the scope of the approval.
+  const EDITABLE = new Set(["CREATED", "UNDERSTANDING", "NEEDS_INFORMATION", "PLANNED"]);
+  if (!EDITABLE.has(task.state)) {
+    return {
+      ok: false,
+      code: "CONFLICT",
+      message: "Details can't be changed while an approval is pending or the task is under way.",
+    };
+  }
+
   const known = extractedRequirementsSchema.safeParse(task.requirements);
   const requirements = params.next(known.success ? known.data : null);
   const missing = missingFields(intent, requirements);

@@ -84,3 +84,13 @@ All three migrations are applied. Run against the live Supabase project and a pr
 | `npm run test:rls` | ✅ **41/41** on the live project, incl. 9 plan checks (system-only writes, one active plan, owner consistency, no "done" without capability, high risk needs approval, users can't change step status, cross-user isolation) |
 | `npm run test:e2e-workspace` | ✅ **17/17** at 390px and 1280px: form prefill (Pune, ₹40,000, 3), budget validation, plan with honest labels, brief (not sent), plan v2 on edit, removing a required detail refused, then the earlier Phase 3 steps |
 | `npm run test:e2e-auth` | ✅ 15/15 (390px) |
+
+## Results: Phase 6 (verified live, 2026-11-28)
+| Check | Result |
+| --- | --- |
+| `vitest run` | ✅ 13 files, 174 tests. New `execution.test.ts` (27, incl. `PLAN_SUPERSEDED`): gate refusals (closed, not ready, not pending, deps, capability, tool, rate limit), approval coverage (missing, pending, consumed, declined, expired, other task, other action, amount too high), forward-only approval lifecycle, tool registry consistency (capability available ⇔ implemented) |
+| `eslint`, `next build` | ✅ clean |
+| `npm run test:rls` | ✅ **54/54**, incl. 14 approval/audit checks (users can't create or decide approvals, start pending, immutable scope, no consume from pending, decided_at, no reuse, **expired can't be approved (DB)**, cross-user isolation, `tool_runs` append-only and private) and an account-deletion cascade with step-linked approvals and runs |
+| `npm run test:e2e-workspace` | ✅ **22/22 at 390px on a cold server**, 21/21 at 1280px: **sign-in with JavaScript disabled**, SwaDe's steps audited in `tool_runs`, approval explanation, decline → plan, high-risk confirm + approve → `APPROVED`, the engine refuses the unavailable action with `CAPABILITY_UNAVAILABLE` (audited), cleanup reports cascade failures |
+| `npm run test:e2e-auth` | ✅ 15/15 (390px) |
+| Server log | ✅ 0 "unstable value `Date.now()`" prerender errors (was ~20 per run) |

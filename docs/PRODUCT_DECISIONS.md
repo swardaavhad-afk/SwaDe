@@ -87,3 +87,19 @@
 
 ## D23: Plans are versioned, required details are edit-only after planning
 - **Why:** The state machine doesn't allow `PLANNED → NEEDS_INFORMATION`. Keeping a plan consistent with its details means edits create a new version, and removing a required detail is refused with an explanation.
+
+## D24: No approval requests for actions SwaDe can't perform
+- **Decision:** `requestApproval` refuses unless the gated action's tool is implemented. Until external tools exist (Phases 7–10), users see no approval requests. Approval steps explain that SwaDe will ask "once there's something concrete to approve".
+- **Why:** An approval button for something that can't happen is a fake control (Rule 4) and erodes trust in approvals when they matter.
+- **Testing:** e2e seeds an approval request directly (as the system would) to exercise the real UI, server checks, DB guards and the engine's refusal.
+
+## D25: Declining returns to the plan
+- **Decision:** New transition `AWAITING_APPROVAL → PLANNED` (user or system on expiry). The AI still can't resolve a pending approval (except cancel).
+- **Why:** Approvals on plan steps aren't choices between options, so going back to `OPTIONS_READY` would mislabel the task.
+
+## D26: The approved action runs immediately through the same gate
+- **Why:** One path for all execution. If the action can't run (as now), the refusal is audited and nothing happens. The approval stays unused, so it can't be applied to something else later.
+
+## D27: Forms must work before JavaScript loads
+- **Decision:** Auth forms get their query values from the server page as props (no `useSearchParams` in forms), so they render as working HTML. An e2e step signs in with JavaScript disabled.
+- **Why:** Many users in India are on slow or low-end phones. A form that only appears after scripts load looks broken, and a click before hydration did nothing.

@@ -1,7 +1,5 @@
 import { requiresApproval, riskOf, type RiskLevel } from "@/domain/approvals/risk";
-import type { ExtractedRequirements } from "@/domain/ai/turn-schema";
 import type { Intent } from "@/domain/intents/catalog";
-import { buildQuotationBrief } from "./brief";
 import { CAPABILITIES, type Availability, type ExecutionMode, type StepKind } from "./capabilities";
 
 /**
@@ -20,7 +18,7 @@ export interface PlanStepDraft {
   requiresApproval: boolean;
   executionMode: ExecutionMode;
   availability: Availability;
-  status: "pending" | "done";
+  status: "pending";
   dependsOn: number[];
   result: Record<string, unknown> | null;
 }
@@ -96,7 +94,8 @@ export function isPlannable(intent: Intent | null): intent is Intent {
   return intent !== null && TEMPLATES[intent] !== undefined;
 }
 
-export function buildPlan(intent: Intent, category: string | null, req: ExtractedRequirements): PlanDraft | null {
+/** Steps come from the template alone; results are produced later by the execution engine's tools. */
+export function buildPlan(intent: Intent): PlanDraft | null {
   const template = TEMPLATES[intent];
   if (!template) return null;
 
@@ -107,21 +106,10 @@ export function buildPlan(intent: Intent, category: string | null, req: Extracte
     // Approval steps always require approval; others follow the central risk table.
     const needsApproval = spec.kind === "approve" ? true : action ? requiresApproval(action) : false;
 
-    let status: PlanStepDraft["status"] = "pending";
-    let result: PlanStepDraft["result"] = null;
-    if (cap.availability === "available") {
-      // Steps SwaDe can complete itself, right now, from the confirmed requirements.
-      if (spec.kind === "confirm_requirements") {
-        status = "done";
-        result = { requirements: req };
-      } else if (spec.kind === "prepare_brief") {
-        status = "done";
-        result = { brief: buildQuotationBrief(category, req) };
-      } else if (spec.kind === "check_support") {
-        status = "done";
-        result = { note: "Valuable items need a named handover and photo confirmation at pickup and drop." };
-      }
-    }
+    // Every step starts pending. Steps SwaDe can do itself are then run by the
+    // execution engine (src/server/execution), which records each run in the audit log.
+    const status: PlanStepDraft["status"] = "pending";
+    const result: PlanStepDraft["result"] = null;
 
     return {
       position: i + 1,

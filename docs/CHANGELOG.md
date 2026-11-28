@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-11-28: Phase 6 verified live
+### Fixed
+- After an approval the engine could target a step from a superseded plan version. Now scoped to the approval's plan, plus a `PLAN_SUPERSEDED` gate check.
+- Sign-in/sign-up forms were client-only (`useSearchParams`). They're now server-rendered from page props, so sign-in works before or without JavaScript.
+- `Date.now()` during prerender from supabase-js session checks on every `/app` route. Fixed with `await connection()` in `createSupabaseServerClient`.
+### Tests
+- RLS 54/54. Workspace e2e 22/22 (390px, cold server) and 21/21 (1280px). Auth e2e 15/15. New: no-JS sign-in step, step-linked cascade check, cleanup failures reported.
+
+## 2026-11-28: Phase 6 (execution engine and approvals, code complete)
+
+### Added
+- Migration `20261128210000_execution_and_approvals.sql` (`task_approvals`, `tool_runs`, transition `AWAITING_APPROVAL → PLANNED`).
+- `src/domain/execution/` (gate, approval lifecycle, tool registry) with 26 tests. `src/server/execution/executor.ts`, `src/server/approvals/service.ts`, `decideApprovalAction`.
+- Approval card (summary, impact, cost, expiry, "I understand" for high risk). Approval-aware plan step labels. Timeline events.
+
+### Changed
+- Plans start all steps pending. SwaDe's own steps run through the executor (audited) instead of being marked done by the template. `buildPlan(intent)` no longer takes data.
+- Capability `approve` is available (approvals exist). Requests are created only for performable actions.
+- Details are locked while an approval is pending or the task is under way (server-enforced).
+- `transitionTask` accepts evidence context (e.g. `hasValidApproval`).
+- The parity test reads transitions from every migration.
+
 ## 2026-11-28: Phase 5 verified live
 - Migration applied. RLS 41/41, workspace e2e 17/17 at 390px and 1280px, auth e2e 15/15.
 - e2e: new tasks now show "Needs a few details" (rules seed details and ask for the rest).

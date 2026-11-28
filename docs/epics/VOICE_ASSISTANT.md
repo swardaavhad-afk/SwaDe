@@ -37,7 +37,7 @@ Recommend starting this epic **only when all of these are true**:
 | --- | --- | --- | --- |
 | P1 | AI engine verified live with real replies, honesty guard proven on real conversations | Phase 4 | ❌ (blocked: Gemini project eligibility) |
 | P2 | Task lifecycle complete: plans, steps, timeline | Phase 5 | ✅ (verified 2026-11-28) |
-| P3 | Execution engine + approval system (risk classes, approval records, single-use approvals) | Phase 6 | ❌ |
+| P3 | Execution engine + approval system (risk classes, approval records, single-use approvals) | Phase 6 | ✅ (verified 2026-11-28) |
 | P4 | At least one real end-to-end task execution workflow (e.g. find & book or quotations via assisted ops) used by real users | Phases 7–10 | ❌ |
 | P5 | Notifications for async updates (in-app + push) | Phase 13 | ❌ |
 | P6 | Security baseline: core items of the security audit done (RLS review, rate limits, CSP, AI injection tests) | Phase 17 (core items) | ❌ |

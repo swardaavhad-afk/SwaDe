@@ -6,11 +6,11 @@ _Last updated: 2026-11-28_
 
 | | |
 | --- | --- |
-| **Current phase** | Phases 3 and 5 **verified live**. Phase 4 verified except a live AI reply. **Next: Phase 6 (execution engine and approvals)** |
+| **Current phase** | Phases 3, 5 and 6 **verified live**. Phase 4 verified except a live AI reply. **Next: Phase 7 (discovery)**, which needs the launch-area decision |
 | **Why not fully verified** | The configured Gemini key's Google Cloud project is **not eligible for the Gemini free tier** (HTTP 403 from Google). The fallback path is verified live |
 | **Deployment** | Not deployed. Code on GitHub `swardaavhad-afk/SwaDe` (`main`). Phase 3–4 work is uncommitted |
 | **Live integrations** | Supabase project `hhlsidbenfiqmhekmzgb`: Auth + Postgres live, **all three migrations applied**. AI: `AI_PROVIDER=gemini` with a key, but Google rejects the project for the free tier (403). Anthropic adapter available as an alternative (no key). Everything else unconfigured |
-| **Tests** | 147 unit ✅ · lint ✅ · build ✅ · RLS 41/41 ✅ · auth e2e 15/15 ✅ (390px) · workspace e2e 17/17 ✅ at 390px and 1280px (AI configured but unavailable → honest fallback) |
+| **Tests** | 174 unit ✅ · lint ✅ · build ✅ · RLS 54/54 ✅ · auth e2e 15/15 ✅ (390px) · workspace e2e 22/22 ✅ at 390px (cold server) and 21/21 at 1280px · 0 prerender errors in the server log |
 
 ## Completed
 
@@ -35,6 +35,16 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 - Migration `20261128170000_ai_engine.sql`: `tasks.requirements`, `tasks.requirements_complete`, `ai_usage` (tokens, cost, latency; no prompt text).
 - With AI off or failing, the workspace behaves exactly as Phase 3 (rule-based first reply) with an honest notice.
 
+### Phase 6: Execution engine and approvals (verified live 2026-11-28)
+- Migration `20261128210000_execution_and_approvals.sql`: `task_approvals` (immutable scope, forward-only status, expiry enforced by the DB, single use), `tool_runs` (append-only audit), new transition `AWAITING_APPROVAL → PLANNED`.
+- Tool registry + pure execution gate + executor. Plan steps SwaDe can do itself now run through the executor (audited) right after planning.
+- Approvals: requested only for actions SwaDe can actually perform, so none appear in the product yet (no external tools exist). Approval card with summary, impact, cost and expiry. Approve/decline. High risk needs "I understand". After approval the engine attempts the action and refuses (audited) if it can't run.
+- Details are locked while an approval is pending or the task is under way.
+- Found and fixed during verification:
+  - After an approval, the engine could pick a step from a superseded plan version. It's now scoped to the approval's plan, and the gate refuses superseded-plan steps (`PLAN_SUPERSEDED`).
+  - Sign-in and sign-up forms only rendered after JavaScript loaded (`useSearchParams` caused client-only rendering). They're now server-rendered with props, and **sign-in works with JavaScript disabled** (e2e step).
+  - `Date.now()` during prerender (supabase-js session check) on every `/app` route. Fixed with `await connection()` in the Supabase server client.
+
 ### Phase 5: Task engine (verified live 2026-11-28)
 - Migration `20261128190000_task_plans.sql`: `task_plans` (versioned, one active per task, requirements snapshot) and `task_steps`. Constraints: no "done" step without an available capability, and high-risk steps always need approval. RLS: owner read only.
 - Deterministic plan templates (find & book, quotations, arrange, event) plus a capability registry that marks what SwaDe can do today. Done today: confirm requirements, the quotation/vendor brief, safeguards notes. Everything that needs providers is labelled "Coming soon" or "Not available yet". Approval steps come from the central risk table.
@@ -50,6 +60,7 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 - The client bundle was scanned: no keys, key names, AI SDKs or provider endpoints.
 
 ## Blockers / needs from founder
+0. **Decide the launch area** (city, and optionally localities) and **one service category** to start with. Phase 7 needs it to source real provider records lawfully (operator-entered or provider self-onboarding).
 1. **Gemini project not eligible for the free tier.** Google returns: "The Gemini API free tier is not available for this project." Google's docs say eligibility is per Google Cloud project, and a new key in the same project won't fix it. Options:
    - **Verify the project** (free): open https://aistudio.google.com/projects → "Verify project" → "Verify device" → scan the QR code with your phone (requires Owner/Editor). Or create a fresh project + key from AI Studio and verify it.
    - **Or enable billing** on the project (paid tier; set a budget alert), then set `GEMINI_TIER=paid`.
@@ -59,7 +70,7 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 4. Before real users: custom SMTP, legal review of privacy and terms, launch area decision.
 
 ## Roadmap additions
-- **Future epic: SwaDe Voice & Wake Word Assistant** (recorded 2026-11-28, not started, gated on prerequisites P1–P8). See [epics/VOICE_ASSISTANT.md](epics/VOICE_ASSISTANT.md). Checked at the end of Phase 5: P2 (task lifecycle) is **met**. P1 and P3–P8 are not met, so not ready.
+- **Future epic: SwaDe Voice & Wake Word Assistant** (recorded 2026-11-28, not started, gated on prerequisites P1–P8). See [epics/VOICE_ASSISTANT.md](epics/VOICE_ASSISTANT.md). Checked at the end of Phase 6: P2 (task lifecycle) and P3 (execution engine + approvals) are **met**. P1 and P4–P8 are not met, so not ready.
 
 ## Known issues / limitations
 - No offline service worker. No dark mode. No CSP yet.
@@ -72,4 +83,4 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 ## Next action
 1. Founder makes the Gemini project eligible (verify it, or enable billing). Then restart the server and run `npm run test:e2e-workspace`: it detects AI mode automatically. Review ~10 real conversations for honesty and question quality.
 2. Commit Phases 3–4 + Gemini (with founder approval).
-3. Phase 6: execution engine and approvals (see IMPLEMENTATION_PLAN).
+3. Phase 7: discovery (lawful provider data + search). Needs the founder's launch-area decision.

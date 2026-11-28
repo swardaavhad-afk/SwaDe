@@ -11,8 +11,8 @@ Status: ✅ done · 🧪 built, awaiting live verification · 🔜 next · ⏳ l
 | 3 | Customer workspace | ✅ | `/app` shell: sidebar, new task, conversation, task lists, settings, persisted conversations |
 | 4 | AI conversation engine | 🧪 verified except a live AI reply (Gemini project eligibility) | Provider abstraction, intent + structured extraction, clarification, usage logging, model routing |
 | 5 | Task engine | ✅ | `tasks`, `task_events`, `task_plans`, `task_steps`. Transitions only via the state machine, timeline UI |
-| 6 | Execution engine | 🔜 | Tool registry, schema validation, approval system, execution log, modes (direct/assisted/guided/unsupported) |
-| 7 | Discovery | ⏳ | Provider schema, search with source attribution, comparison, one category in one area |
+| 6 | Execution engine | ✅ | Tool registry, schema validation, approval system, execution log, modes (direct/assisted/guided/unsupported) |
+| 7 | Discovery | 🔜 (needs launch-area decision) | Provider schema, search with source attribution, comparison, one category in one area |
 | 8 | Quotations | ⏳ | Request brief, matching, sending with consent, recording responses, normalised comparison |
 | 9 | Booking | ⏳ | Booking lifecycle with provider confirmation, modification and cancellation (with approval) |
 | 10 | Human operations | ⏳ | Ops queue, assignment, notes, escalation, audited operator actions, role checks |
@@ -39,11 +39,20 @@ The web/PWA is the initial product. Native Android is a future expansion driven 
 - "Add the missing details" form (server-validated). Rule-based seeding of details from the request. AI-completed details also trigger planning.
 - States: `→ UNDERSTANDING → NEEDS_INFORMATION ↔ UNDERSTANDING → PLANNED`. Edits after planning create a new plan version. Removing required details after planning is refused.
 
-## Phase 6 detail (next)
-1. `task_approvals` table (mirrors `ApprovalRecord`: action, amount, expiry, status, single-use) + RLS. Users create approvals through a server action that re-checks the step and task.
-2. Approval UI on plan steps that need it: a clear statement of what is approved, the cost (when known), expiry, approve or decline. Declining keeps the task open.
-3. Tool registry: tools declare `ActionKind`, zod input/output, integration status, timeout. `execute()` checks the capability, approval (`approvalCovers`), task state and rate limits, then writes a `tool_runs` audit row. Only tools with real integrations are registered. None exist yet for external actions, so execution of external steps stays "not available".
-4. Tests: approval validity (scope, expiry, amount, reuse), the server refusing execution without approval, RLS for approvals and tool runs, e2e approving and declining.
+## Phase 6 (implemented)
+- `task_approvals`: scope (task, step, action, risk, summary, amount, expiry) immutable after creation. Status forward-only (`pending → approved|declined|expired|revoked`, `approved → consumed|expired|revoked`). An expired request can't be approved (DB check). One pending request per step.
+- `tool_runs`: append-only audit of every execution attempt (success, failed, refused + reason).
+- Tool registry (`src/domain/execution/tools.ts`): internal tools implemented (record requirements, prepare brief, safeguard check). External tools are declared but not implemented, and refuse. Test: capability available ⇔ tool implemented.
+- Execution gate (`checkExecution`) + executor (`src/server/execution/executor.ts`): task state, dependencies, capability, tool, approval coverage (scope/expiry/amount/unused), rate limit (60/h). Atomic step claim. Consumes the approval. Audits every attempt.
+- Plans now start all steps pending. The executor runs SwaDe's own steps right after planning.
+- Approvals service: requests only for actions SwaDe can actually perform. Approve/decline as an explicit user action (high risk also needs "I understand"). Approve → `APPROVED`, then the engine attempts the action. Decline/expiry → back to `PLANNED`. New transition `AWAITING_APPROVAL → PLANNED`.
+- Details can't be edited while an approval is pending or the task is under way.
+
+## Phase 7 detail (next)
+1. Lawful provider data: `providers`, `provider_services`, `provider_areas`, `provider_sources` (where each fact came from, when, verified or not). Entry paths: operator-entered (Phase 10 lite admin form) and provider self-onboarding (Phase 11 lite). No scraping.
+2. Search tool `search_providers` (implemented, internal DB): match by category + area/city, never fabricate. Results show source and verification status.
+3. Comparison view (`compare_options`) from real records only, with "unknown" shown honestly.
+4. Mark capabilities `find_providers` / `compare_options` available only once real records exist for at least one category in one launch area (founder decision needed: launch area).
 
 ## Sequencing notes
 - Phase 7 needs a lawful provider data source. Plan: start with providers who onboard themselves (Phase 11 lite) plus operator-entered providers with recorded sources. A Places API is optional and paid, so it's evaluated later.

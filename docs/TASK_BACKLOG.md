@@ -12,6 +12,26 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 4.v3 | Workspace e2e in AI mode + review 10+ real conversations for honesty and question quality | P0 | 4.v2 | Todo |
 | 4.v4 | Before real users: paid AI tier (Gemini paid or Anthropic) | P0 | launch | Todo |
 
+## Phase 7: Discovery (next)
+| # | Task | Pri | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| 7.0 | Founder: launch city/area + first service category | P0 | founder | **Blocked (founder)** |
+| 7.1 | Provider schema + source attribution + RLS | P0 | 7.0 | Todo |
+| 7.2 | Operator entry form (admin-lite, role-gated) for real provider records | P0 | 7.1 | Todo |
+| 7.3 | `search_providers` tool (internal DB, category + area), comparison view | P0 | 7.1 | Todo |
+
+## Phase 6: Execution engine and approvals (verified)
+| # | Task | Pri | Status |
+| --- | --- | --- | --- |
+| 6.v1 | Apply `20261128210000_execution_and_approvals.sql` | P0 | Done |
+| 6.v2 | `test:rls` + `test:e2e-workspace` at 390px and 1280px | P0 | Done (54/54, 22/22, 21/21) |
+| 6.1 | Approvals table + guard trigger + RLS | — | Done (applied) |
+| 6.2 | Tool registry + execution gate + executor + audit | — | Done |
+| 6.3 | Approval card, approve/decline actions, decline/expiry → plan | — | Done |
+| 6.4 | Scheduled expiry sweep (approvals are expired lazily on access today) | P2 | Todo |
+| 6.5 | Revoke an approval before it's used | P2 | Todo |
+| 6.6 | Show the audit trail (tool runs) on the task page | P3 | Todo |
+
 ## Phase 5: Task engine (verified)
 | # | Task | Pri | Status |
 | --- | --- | --- | --- |
@@ -95,7 +115,7 @@ Full plan: [docs/epics/VOICE_ASSISTANT.md](epics/VOICE_ASSISTANT.md). **Do not s
 
 | # | Item | Pri | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| V.P | Prerequisites P1–P8 (AI live, task engine, execution + approvals, one real E2E workflow, notifications, security baseline, native-ready API, paid AI tier) | — | Phases 4–13, 17 | Not met (P2 met 2026-11-28) |
+| V.P | Prerequisites P1–P8 (AI live, task engine, execution + approvals, one real E2E workflow, notifications, security baseline, native-ready API, paid AI tier) | — | Phases 4–13, 17 | Not met (P2, P3 met 2026-11-28) |
 | V.0 | Technical evaluation: wake-word approaches, STT/TTS for Indian English/Hindi/Hinglish, battery, licences, Play policy, legal. No library chosen before this | P1 (when triggered) | V.P | Not started |
 | V.1 | Push-to-talk in the existing app → same `createTask` / `addUserMessage` path | — | V.0 | Not started |
 | V.2 | Spoken replies + barge-in (foreground) | — | V.1 | Not started |

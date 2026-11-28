@@ -8,6 +8,7 @@ import { requestTextSchema } from "@/domain/requests/request-schema";
 import type { ExtractedRequirements } from "@/domain/ai/turn-schema";
 import { fieldErrors } from "@/domain/auth/schemas";
 import { requirementsInputSchema } from "@/domain/plans/requirements-input";
+import { decideApproval } from "@/server/approvals/service";
 import { requireOnboardedUser } from "@/server/auth/dal";
 import { fromForm, saveRequirements } from "./requirements";
 import { addUserMessage, cancelTask, createTask, LIMITS } from "./service";
@@ -116,4 +117,27 @@ export async function saveRequirementsAction(
   revalidatePath("/app", "layout");
   refresh();
   return { status: "saved", missing: result.missing };
+}
+
+export type ApprovalFormState = { status: "idle" } | { status: "error"; message: string } | { status: "done" };
+
+/**
+ * Approve or decline an approval request. Approval is only ever recorded from
+ * this explicit action, never inferred from chat. High-risk approvals also
+ * need an explicit "I understand" confirmation, checked on the server.
+ */
+export async function decideApprovalAction(_prev: ApprovalFormState, formData: FormData): Promise<ApprovalFormState> {
+  const { user } = await requireOnboardedUser("/app");
+  const approvalId = field(formData, "approvalId");
+  if (!uuid.safeParse(approvalId).success) return { status: "error", message: "We couldn't find that approval request." };
+  const decision = field(formData, "decision");
+  if (decision !== "approve" && decision !== "decline") return { status: "error", message: "Choose approve or decline." };
+  if (decision === "approve" && field(formData, "risk") === "high" && field(formData, "confirm") !== "yes") {
+    return { status: "error", message: "Please tick the box to confirm you understand what you're approving." };
+  }
+  const result = await decideApproval(user.id, approvalId, decision);
+  revalidatePath("/app", "layout");
+  refresh();
+  if (!result.ok) return { status: "error", message: result.message };
+  return { status: "done" };
 }

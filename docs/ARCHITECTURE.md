@@ -95,3 +95,19 @@ See [docs/epics/VOICE_ASSISTANT.md](epics/VOICE_ASSISTANT.md) §7. Constraints t
 - **Planner** (`src/server/plans/service.ts` → `ensurePlan`): when requirements are complete and the task is `UNDERSTANDING`/`PLANNED`, it builds a plan from a deterministic template (`src/domain/plans/templates.ts`). Idempotent via a stable hash of the requirements. Changed requirements create a new version and supersede the old one. The first plan moves `UNDERSTANDING → PLANNED`.
 - **Capability registry** (`src/domain/plans/capabilities.ts`) is the single source of each step's execution mode and availability. A capability becomes `available` only when it really works. The DB backs this with a CHECK.
 - **Approvals**: approval steps gate a specific `ActionKind`. Risk and `requiresApproval` come from `src/domain/approvals/risk.ts`. Phase 6 adds approval records and execution.
+
+## Execution engine and approvals (Phase 6)
+```
+plan created ──► runAutoSteps ──► executeStep(step)
+                                     │ load step/task/approval (RLS)
+                                     │ checkExecution(): state · deps · capability · tool · approval · rate limit
+                                     │ claim (pending→in_progress, compare-and-set)
+                                     │ tool.run() → step done + result │ approval consumed
+                                     └ tool_runs audit row (success | failed | refused + reason)
+
+approval requested (only if the gated tool is implemented) ─► PLANNED → AWAITING_APPROVAL
+user approves (explicit action, "I understand" for high risk) ─► APPROVED ─► executeStep(gated step)
+user declines / request expires ─► back to PLANNED, nothing done
+```
+- Registry: `src/domain/execution/tools.ts`. Gate: `src/domain/execution/guards.ts`. Executor: `src/server/execution/executor.ts`. Approvals: `src/server/approvals/service.ts`.
+- The DB backs every rule that matters: immutable approval scope, forward-only status, expiry, single use, append-only audit, no "done" without capability.

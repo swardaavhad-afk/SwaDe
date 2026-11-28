@@ -84,6 +84,21 @@ page = await launch({ width: Number(process.env.WIDTH ?? 390), height: 844 });
 let taskId;
 
 try {
+  await step("sign-in works before JavaScript loads (server-rendered form, slow phones)", async () => {
+    const noJs = await launch({ width: 390, height: 844 });
+    try {
+      await noJs.send("Emulation.setScriptExecutionDisabled", { value: true });
+      await noJs.send("Page.navigate", { url: `${BASE}/signin?next=/app` });
+      await noJs.waitFor(`document.querySelector('form [name=email]')`, { label: "server-rendered sign-in form" });
+      await noJs.fill("email", user.email);
+      await noJs.fill("password", user.password);
+      await noJs.eval(`document.querySelector('button[type=submit]').click()`);
+      await noJs.waitFor(`location.pathname === '/app'`, { label: "signed in without JavaScript", timeout: 30000 });
+    } finally {
+      await noJs.close();
+    }
+  });
+
   await step("sign in lands on the new-task screen with the pre-sign-in draft kept", async () => {
     await page.goto(`${BASE}/`);
     await page.eval(
@@ -110,7 +125,7 @@ try {
 
   await step("creating a task saves it and shows SwaDe's rule-based first reply", async () => {
     await submitTextarea("#new-task-request");
-    await page.waitFor(`/\\/app\\/tasks\\/[0-9a-f-]{36}/.test(location.pathname)`, { label: "task page" });
+    await page.waitFor(`/\\/app\\/tasks\\/[0-9a-f-]{36}/.test(location.pathname)`, { label: "task page", timeout: 45000 }); // may include an AI attempt (20 s timeout)
     taskId = taskIdFromPath(await page.path());
     await page.waitFor(
       `document.body.innerText.includes("SwaDe assistant (AI)") || document.body.innerText.includes("I've saved your request")`,
@@ -211,6 +226,10 @@ try {
     const { data: steps } = await admin.from("task_steps").select("kind, status, availability").eq("plan_id", plans[0].id);
     expect(steps.every((st) => st.status !== "done" || st.availability === "available"), "a step is done without capability");
     expect(steps.filter((st) => st.status === "done").map((st) => st.kind).sort().join() === "confirm_requirements,prepare_brief", "unexpected done steps");
+    // Phase 6: SwaDe's own steps ran through the execution engine and were audited.
+    const { data: runs } = await admin.from("tool_runs").select("tool_id, outcome").eq("task_id", taskId);
+    const ok = (runs ?? []).filter((r) => r.outcome === "success").map((r) => r.tool_id).sort().join();
+    expect(ok === "prepare_brief,record_requirements", `audit rows: ${JSON.stringify(runs)}`);
     await shot("03b-plan");
   });
 
@@ -243,6 +262,83 @@ try {
       form.requestSubmit();
     })()`);
     await page.waitFor(`document.body.innerText.includes('can be changed but not removed')`, { label: "removal refused" });
+  });
+
+  // Approvals: the product only requests approval when the gated action can actually run,
+  // which no external tool can yet. So the test creates the request directly (as the system would)
+  // and exercises the real approval UI and server checks.
+  async function seedApproval({ risk = "medium", action = "send_quotation_request", expiresInMs = 3600_000, summary }) {
+    const { data: plan } = await admin.from("task_plans").select("id").eq("task_id", taskId).eq("status", "active").single();
+    const { data: approveStep } = await admin
+      .from("task_steps")
+      .select("id")
+      .eq("plan_id", plan.id)
+      .eq("kind", "approve")
+      .eq("status", "pending")
+      .order("position")
+      .limit(1)
+      .single();
+    const { data: ap, error } = await admin
+      .from("task_approvals")
+      .insert({ task_id: taskId, step_id: approveStep.id, user_id: user.id, action, risk, summary, expires_at: new Date(Date.now() + expiresInMs).toISOString() })
+      .select("id")
+      .single();
+    if (error) throw new Error(`seed approval: ${error.message}`);
+    const { error: stErr } = await admin.from("tasks").update({ state: "AWAITING_APPROVAL" }).eq("id", taskId);
+    if (stErr) throw new Error(`seed state: ${stErr.message}`);
+    return ap.id;
+  }
+
+  await step("approval steps without a request explain when SwaDe will ask", async () => {
+    await page.goto(`${BASE}/app/tasks/${taskId}`);
+    await page.waitFor(`document.body.innerText.includes('Plan ready')`);
+    expect((await page.text()).includes("once there's something concrete to approve"), "missing explanation");
+    expect(!(await page.text()).includes("SwaDe is asking for your approval"), "no approval request should exist");
+  });
+
+  await step("declining an approval does nothing and returns to the plan", async () => {
+    const apId = await seedApproval({ summary: "Send your painting brief to 3 painters in Pune" });
+    await page.goto(`${BASE}/app/tasks/${taskId}`);
+    await page.waitFor(`document.body.innerText.includes('SwaDe is asking for your approval')`, { label: "approval card" });
+    const t = await page.text();
+    expect(t.includes("Send your painting brief to 3 painters in Pune"), "summary shown");
+    expect(t.includes("Waiting for your approval"), "task status");
+    expect(t.includes("No cost"), "cost shown");
+    expect(!t.includes("Edit details"), "details must not be editable while approval is pending");
+    await shot("05a-approval");
+    await page.click("Decline");
+    await page.waitFor(`document.body.innerText.includes('Nothing was done')`, { label: "declined message" });
+    const { data: ap } = await admin.from("task_approvals").select("status").eq("id", apId).single();
+    const { data: task } = await admin.from("tasks").select("state").eq("id", taskId).single();
+    expect(ap.status === "declined" && task.state === "PLANNED", `${ap.status} / ${task.state}`);
+  });
+
+  await step("high-risk approvals need explicit confirmation, then record the approval", async () => {
+    const apId = await seedApproval({ risk: "high", action: "send_quotation_request", summary: "Send your brief to Test provider (test request)" });
+    await page.goto(`${BASE}/app/tasks/${taskId}`);
+    await page.waitFor(`document.body.innerText.includes('I understand what')`, { label: "confirmation box" });
+    expect(await page.eval(`[...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'Approve').disabled`), "approve must be disabled before confirming");
+    await page.eval(`document.querySelector('input[name=confirm]').click()`);
+    await page.click("Approve");
+    await page.waitFor(`document.body.innerText.includes('You approved')`, { label: "approved message" });
+    const { data: ap } = await admin.from("task_approvals").select("status, decided_at").eq("id", apId).single();
+    const { data: task } = await admin.from("tasks").select("state").eq("id", taskId).single();
+    expect(ap.status === "approved" && ap.decided_at, JSON.stringify(ap));
+    expect(task.state === "APPROVED", `state ${task.state}`);
+    expect((await page.text()).includes("Approved by you"), "approve step label");
+  });
+
+  await step("an approved action that SwaDe can't perform is refused by the execution engine (and audited)", async () => {
+    // The gated step (send quotation requests) has no implemented tool yet.
+    const { data: activePlan } = await admin.from("task_plans").select("id").eq("task_id", taskId).eq("status", "active").single();
+    const { data: sendStep } = await admin.from("task_steps").select("id, status").eq("plan_id", activePlan.id).eq("kind", "send_requests").single();
+    expect(sendStep.status === "pending", "send step must still be pending");
+    const { data: runs } = await admin.from("tool_runs").select("outcome, reason").eq("step_id", sendStep.id);
+    expect((runs ?? []).length > 0, "the engine should have attempted the approved action");
+    expect(runs.every((r) => r.outcome === "refused"), `nothing may have run: ${JSON.stringify(runs)}`);
+    expect(runs.some((r) => r.reason === "CAPABILITY_UNAVAILABLE"), `expected CAPABILITY_UNAVAILABLE: ${JSON.stringify(runs)}`);
+    const { data: task } = await admin.from("tasks").select("state").eq("id", taskId).single();
+    expect(task.state === "APPROVED", "task must not advance past APPROVED");
   });
 
   await step("emergency requests require confirmation before saving", async () => {
@@ -321,7 +417,14 @@ try {
   }
 } finally {
   await page.close();
-  for (const id of created) await admin.auth.admin.deleteUser(id);
+  for (const id of created) {
+    const { error } = await admin.auth.admin.deleteUser(id);
+    if (error) {
+      failures++;
+      console.log(`FAIL  cleanup: deleting test user (account-deletion cascade)
+      ${error.message}`);
+    }
+  }
 }
 
 console.log(failures ? `\n${failures} step(s) failed` : "\nAll workspace journey steps passed");

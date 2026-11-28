@@ -4,6 +4,7 @@ import { INTENTS, type Intent } from "@/domain/intents/catalog";
 import { buildPlan, isPlannable } from "@/domain/plans/templates";
 import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { runAutoSteps } from "@/server/execution/executor";
 import { systemWriter } from "@/server/system/admin-client";
 import { transitionTask } from "@/server/tasks/transitions";
 
@@ -53,10 +54,11 @@ export async function ensurePlan(userId: string, taskId: string): Promise<PlanOu
     if (task.state === "UNDERSTANDING") {
       await transitionTask({ taskId, userId, from: "UNDERSTANDING", to: "PLANNED", actor: "system", type: "plan_ready" });
     }
+    await runAutoSteps(userId, active.id); // idempotent: finished steps are skipped
     return "unchanged";
   }
 
-  const draft = buildPlan(intent, task.category, req.data);
+  const draft = buildPlan(intent);
   if (!draft) return "not_plannable";
 
   const admin = systemWriter();
@@ -136,13 +138,14 @@ export async function ensurePlan(userId: string, taskId: string): Promise<PlanOu
     });
   }
 
-  const available = draft.steps.filter((s) => s.status === "done").length;
+  // Run the steps SwaDe can do itself, through the execution engine (audited).
+  const done = await runAutoSteps(userId, plan.id);
   await admin.from("task_messages").insert({
     task_id: taskId,
     user_id: userId,
     role: "system",
     content: first
-      ? `Your plan is ready: ${draft.steps.length} steps, ${available} already done. Steps that need providers aren't available yet, and nothing will be sent or booked without your approval.`
+      ? `Your plan is ready: ${draft.steps.length} steps, ${done} already done. Steps that need providers aren't available yet, and nothing will be sent or booked without your approval.`
       : `Your plan was updated to match your new details (version ${version}).`,
     metadata: { kind: "plan", plan_version: version },
   });

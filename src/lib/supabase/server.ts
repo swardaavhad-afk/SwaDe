@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import type { Database } from "./database.types";
 import { supabaseConfig } from "./config";
 
@@ -10,7 +11,10 @@ import { supabaseConfig } from "./config";
  * Must be called per request (never cache the client).
  */
 export async function createSupabaseServerClient() {
-  // Read cookies first: marks the caller as request-time (never prerendered).
+  // Request-time only: supabase-js checks session expiry with Date.now(), which
+  // Cache Components refuses during prerendering. connection() defers the caller
+  // to request time (docs: "Random values and timestamps").
+  await connection();
   const cookieStore = await cookies();
   const config = supabaseConfig();
   if (!config) throw new Error("Supabase is not configured");

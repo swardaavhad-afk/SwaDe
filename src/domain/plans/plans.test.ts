@@ -8,6 +8,7 @@ import { buildQuotationBrief } from "./brief";
 import { CAPABILITIES, STEP_KINDS } from "./capabilities";
 import { applyRequirementsInput, requirementsInputSchema, seedRequirementsFromQuickRead } from "./requirements-input";
 import { buildPlan, isPlannable } from "./templates";
+import { isAutoRunnable } from "@/domain/execution/tools";
 
 const req = {
   ...EMPTY_REQUIREMENTS,
@@ -24,12 +25,12 @@ describe("plan templates", () => {
 
   it("covers the core workflows only", () => {
     expect(plannable.sort()).toEqual(["arrange_task", "find_and_book", "get_quotations", "plan_event"]);
-    expect(buildPlan("general_research", null, req)).toBeNull();
+    expect(buildPlan("general_research")).toBeNull();
   });
 
   for (const intent of ["find_and_book", "get_quotations", "arrange_task", "plan_event"] as const) {
     describe(intent, () => {
-      const plan = buildPlan(intent, "painting", req)!;
+      const plan = buildPlan(intent)!;
 
       it("has sequential positions and valid dependencies", () => {
         plan.steps.forEach((s, i) => {
@@ -38,9 +39,8 @@ describe("plan templates", () => {
         });
       });
 
-      it("never marks a step done unless the capability exists today", () => {
+      it("takes mode and availability from the capability registry only", () => {
         for (const s of plan.steps) {
-          if (s.status === "done") expect(s.availability).toBe("available");
           expect(s.availability).toBe(CAPABILITIES[s.kind].availability);
           expect(s.executionMode).toBe(CAPABILITIES[s.kind].mode);
         }
@@ -62,10 +62,9 @@ describe("plan templates", () => {
         }
       });
 
-      it("starts with confirmed requirements recorded on the plan", () => {
+      it("starts with confirming requirements, and every step starts pending (the executor runs them)", () => {
         expect(plan.steps[0]!.kind).toBe("confirm_requirements");
-        expect(plan.steps[0]!.status).toBe("done");
-        expect(plan.steps[0]!.result).toEqual({ requirements: req });
+        expect(plan.steps.every((s) => s.status === "pending" && s.result === null)).toBe(true);
       });
     });
   }
@@ -89,10 +88,9 @@ describe("quotation brief", () => {
     expect(brief).not.toMatch(/provider name|rating|₹\d+ (per|for)/i);
   });
 
-  it("is attached to the quotations plan as a completed step", () => {
-    const step = buildPlan("get_quotations", "painting", req)!.steps.find((s) => s.kind === "prepare_brief")!;
-    expect(step.status).toBe("done");
-    expect(String(step.result?.brief)).toContain("Quotation request: Painting");
+  it("the quotations plan has an auto-runnable brief step", () => {
+    const step = buildPlan("get_quotations")!.steps.find((s) => s.kind === "prepare_brief")!;
+    expect(isAutoRunnable(step.kind, step.requiresApproval)).toBe(true);
   });
 });
 

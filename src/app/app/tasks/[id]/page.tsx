@@ -120,7 +120,7 @@ function formFieldsFor(intent: Intent): { fields: RequirementKey[]; required: Re
 function WorkArea({ detail, closed }: { detail: TaskDetail; closed: boolean }) {
   const { task, plan } = detail;
   const intent = INTENTS.includes(task.intent as Intent) ? (task.intent as Intent) : null;
-  if (!isPlannable(intent)) return plan ? <PlanView plan={plan} /> : null;
+  if (!isPlannable(intent)) return plan ? <PlanView plan={plan} approvals={detail.approvals} /> : null;
 
   const req = extractedRequirementsSchema.safeParse(task.requirements);
   const values = req.success ? req.data : {};
@@ -146,8 +146,8 @@ function WorkArea({ detail, closed }: { detail: TaskDetail; closed: boolean }) {
   if (!plan) return null;
   return (
     <div className="space-y-3">
-      <PlanView plan={plan} />
-      {!closed ? (
+      <PlanView plan={plan} approvals={detail.approvals} />
+      {!closed && task.state === "PLANNED" ? (
         <details className="rounded-[1.25rem] bg-surface ring-1 ring-line">
           <summary className="cursor-pointer px-5 py-3 text-sm font-medium text-accent">Edit details</summary>
           <div className="px-5 pb-5">
@@ -165,6 +165,10 @@ const EVENT_LABELS: Record<string, string> = {
   requirements_updated: "Details updated by you",
   plan_ready: "Plan ready",
   plan_updated: "Plan updated",
+  approval_requested: "Approval requested",
+  approval_granted: "Approved by you",
+  approval_declined: "Declined by you",
+  approval_expired: "Approval request expired",
   task_cancelled: "Cancelled by you",
   assistant_turn: "Updated by SwaDe's assistant",
   classification_started: "Reviewed",
