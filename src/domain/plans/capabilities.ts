@@ -47,8 +47,11 @@ export const CAPABILITIES: Record<StepKind, Capability> = {
   // Phase 7: SwaDe searches its own directory of providers who agreed to be listed.
   find_providers: { mode: "direct", availability: "available", arrivesIn: null, action: "search" },
   compare_options: { mode: "direct", availability: "available", arrivesIn: null, action: "compare" },
-  send_requests: { mode: "assisted", availability: "coming_soon", arrivesIn: "Quotations (Phase 8)", action: "send_quotation_request" },
-  collect_quotes: { mode: "assisted", availability: "coming_soon", arrivesIn: "Quotations (Phase 8)", action: null },
+  // Phase 8: after the user approves, SwaDe delivers the brief to each provider's SwaDe
+  // inbox, or a SwaDe team member contacts them (assisted). The per-provider status says which.
+  send_requests: { mode: "direct", availability: "available", arrivesIn: null, action: "send_quotation_request" },
+  // Answers come from providers (or are recorded by the SwaDe team); the step tracks them.
+  collect_quotes: { mode: "direct", availability: "available", arrivesIn: null, action: null },
   book: { mode: "assisted", availability: "coming_soon", arrivesIn: "Booking (Phase 9)", action: "confirm_paid_booking" },
   arrange: { mode: "assisted", availability: "coming_soon", arrivesIn: "SwaDe team operations (Phase 10)", action: "purchase_commitment" },
   track: { mode: "assisted", availability: "coming_soon", arrivesIn: "Booking & operations (Phases 9–10)", action: null },

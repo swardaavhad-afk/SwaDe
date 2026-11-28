@@ -35,7 +35,19 @@ export interface TaskDetail {
   approvals: ApprovalRow[];
   /** The user asked SwaDe to find providers for this task. */
   demandRequested: boolean;
+  /** Phase 8: requests sent to providers and their quotes (granted columns only). */
+  quoteRequests: QuoteRequestRow[];
+  quotations: QuotationRow[];
 }
+
+export type QuoteRequestRow = Pick<
+  Database["public"]["Tables"]["quote_requests"]["Row"],
+  "id" | "provider_id" | "provider_name" | "channel" | "status" | "sent_at" | "responded_at" | "decline_reason" | "expires_at" | "created_at"
+>;
+export type QuotationRow = Omit<Database["public"]["Tables"]["quotations"]["Row"], "user_id" | "recorded_by" | "source_note">;
+
+const QUOTATION_COLUMNS =
+  "id, request_id, task_id, provider_id, provider_name, price_type, amount_minor, visit_charge_minor, scope, materials, timing, exclusions, warranty, valid_until, notes, source, created_at";
 
 /** Returns null for malformed ids, missing tasks and other users' tasks (RLS). */
 export const getMyTask = cache(async (taskId: string): Promise<TaskDetail | null> => {
@@ -44,12 +56,18 @@ export const getMyTask = cache(async (taskId: string): Promise<TaskDetail | null
   const { data: task, error } = await supabase.from("tasks").select("*").eq("id", taskId).maybeSingle();
   if (error) throw new Error(`getMyTask failed: ${error.code}`);
   if (!task) return null;
-  const [messages, events, plan, approvals, demand] = await Promise.all([
+  const [messages, events, plan, approvals, demand, requests, quotes] = await Promise.all([
     supabase.from("task_messages").select("*").eq("task_id", taskId).order("created_at").limit(300),
     supabase.from("task_events").select("*").eq("task_id", taskId).order("created_at").limit(300),
     supabase.from("task_plans").select("*").eq("task_id", taskId).eq("status", "active").maybeSingle(),
     supabase.from("task_approvals").select("*").eq("task_id", taskId).order("created_at", { ascending: false }).limit(50),
     supabase.from("service_demand").select("id").eq("task_id", taskId).maybeSingle(),
+    supabase
+      .from("quote_requests")
+      .select("id, provider_id, provider_name, channel, status, sent_at, responded_at, decline_reason, expires_at, created_at")
+      .eq("task_id", taskId)
+      .order("created_at"),
+    supabase.from("quotations").select(QUOTATION_COLUMNS).eq("task_id", taskId).order("created_at"),
   ]);
   if (messages.error || events.error) throw new Error("getMyTask related rows failed");
   // PGRST205: plans table not migrated yet. Show the task without a plan rather than failing.
@@ -70,5 +88,8 @@ export const getMyTask = cache(async (taskId: string): Promise<TaskDetail | null
     plan: activePlan,
     approvals: approvals.data ?? [],
     demandRequested: Boolean(demand.data),
+    // PGRST205 before the quotations migration: none.
+    quoteRequests: requests.data ?? [],
+    quotations: (quotes.data ?? []) as QuotationRow[],
   };
 });

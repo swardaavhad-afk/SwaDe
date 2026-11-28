@@ -1,16 +1,16 @@
 # Project status
 
-_Last updated: 2026-11-28_
+_Last updated: 2026-11-28 (end of Phase 8)_
 
 ## Summary
 
 | | |
 | --- | --- |
-| **Current phase** | **Phase 7 (multi-category provider discovery + live nearby discovery, pilot area Amrutdham, Nashik): verified live 2026-11-28** (both Phase 7 migrations applied). Phases 3, 5 and 6 verified live. Phase 4 verified except a live AI reply |
+| **Current phase** | **Phase 8 (quotations) verified live 2026-11-28**, including "ask more providers" (8.8). Next: Phase 9 (booking). Phases 3, 5, 6, 7 verified live. Phase 4 verified except a live AI reply |
 | **Why not fully verified** | The configured Gemini key's Google Cloud project is **not eligible for the Gemini free tier** (HTTP 403 from Google). The fallback path is verified live |
-| **Deployment** | Not deployed. Code on GitHub `swardaavhad-afk/SwaDe` (`main`). Phase 3–4 work is uncommitted |
-| **Live integrations** | Supabase project `hhlsidbenfiqmhekmzgb`: Auth + Postgres live, **all three migrations applied**. AI: `AI_PROVIDER=gemini` with a key, but Google rejects the project for the free tier (403). Anthropic adapter available as an alternative (no key). Everything else unconfigured |
-| **Tests** | 227 unit ✅ · lint ✅ · build ✅ · RLS 94/94 ✅ · providers e2e 23/23 ✅ at 390px and 1280px · workspace e2e ✅ at 390px and 1280px · auth e2e ✅ |
+| **Deployment** | Not deployed. Code on GitHub `swardaavhad-afk/SwaDe` (`main`). Phase 8 work is uncommitted (awaiting founder approval to commit) |
+| **Live integrations** | Supabase project `hhlsidbenfiqmhekmzgb`: Auth + Postgres + PostGIS live, **all 10 migrations applied** (latest `20261129150000_quote_rounds.sql`). AI: `AI_PROVIDER=gemini` with a key, but Google rejects the project for the free tier (403). Anthropic adapter available as an alternative (no key). Everything else unconfigured |
+| **Tests** | 248 unit ✅ · typecheck ✅ · lint ✅ · build ✅ · RLS **121/121** ✅ · quotes e2e 11/11 ✅ · providers e2e 23/23 ✅ · workspace e2e ✅ (all e2e at 390 and 1280px, 2026-11-28) |
 
 ## Completed
 
@@ -34,6 +34,13 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 - Engine: per-task and per-user-per-day call limits, task-only context with a size budget, extraction of requirements, missing fields computed in code, one clarifying question at a time, state changes `CREATED → UNDERSTANDING → NEEDS_INFORMATION ↔ UNDERSTANDING`, honesty guard on replies, honest system notes on failure.
 - Migration `20261128170000_ai_engine.sql`: `tasks.requirements`, `tasks.requirements_complete`, `ai_usage` (tokens, cost, latency; no prompt text).
 - With AI off or failing, the workspace behaves exactly as Phase 3 (rule-based first reply) with an honest notice.
+
+### Phase 8: Quotations (verified live 2026-11-28)
+- Customer picks 1–5 found providers (budget shared only if ticked) → approval card shows recipients, the exact brief and what isn't shared → on approval the engine dispatches: provider inbox (`/providers/inbox`) or SwaDe team queue (`/ops/dispatch`, call + record).
+- Providers (or staff, stating how) answer with a quote or a decline; quotes are immutable. Customer sees honest per-provider status (inbox / team / no response after 48 h) and a normalised comparison sorted by price.
+- Task states: `AWAITING_APPROVAL → APPROVED → EXECUTING → WAITING_FOR_PROVIDER → OPTIONS_READY`. New plan template `find_and_book_v2` (adds pick → send → compare replies). Choosing a quote + booking: Phase 9.
+- **Ask more providers (8.8):** after a round finishes (all answered, declined or timed out), the customer can start another round: fresh search, providers already asked excluded, a new approval naming only the new ones. ≤ 15 providers per task (DB-enforced). Earlier quotes stay visible. Migration `20261129150000_quote_rounds.sql`.
+- Engineering baseline against the founder directive: [SWADE_ENGINEERING_BASELINE.md](SWADE_ENGINEERING_BASELINE.md).
 
 ### Phase 7: Multi-category provider discovery + live nearby discovery (verified live 2026-11-28)
 - **Scope (founder, revised):** pilot area **Amrutdham, Nashik, Maharashtra**, multi-category local services. Not restricted to one category.
@@ -83,7 +90,7 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 4. Before real users: custom SMTP, legal review of privacy and terms, launch area decision.
 
 ## Roadmap additions
-- **Future epic: SwaDe Voice & Wake Word Assistant** (recorded 2026-11-28, not started, gated on prerequisites P1–P8). See [epics/VOICE_ASSISTANT.md](epics/VOICE_ASSISTANT.md). Checked at the end of Phase 6: P2 (task lifecycle) and P3 (execution engine + approvals) are **met**. P1 and P4–P8 are not met, so not ready.
+- **Future epic: SwaDe Voice & Wake Word Assistant** (recorded 2026-11-28, not started, gated on prerequisites P1–P8). See [epics/VOICE_ASSISTANT.md](epics/VOICE_ASSISTANT.md). Re-checked at the end of Phase 8 (2026-11-28): P2 and P3 met; P4 progressing (quote workflow verified end to end with test fixtures, no real users or booking yet); P1, P5–P8 not met. **Not ready.** Founder re-confirmed it as FUTURE / DEFERRED.
 
 ## Known issues / limitations
 - No offline service worker. No dark mode. No CSP yet.
@@ -92,9 +99,11 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 - Circuit breakers are in-memory per server instance (fine for one instance; a shared store is needed when scaling out).
 - The rule-based classifier titles "gas leak ... check it" as "Plumbing" because of the word "leak". Emergency handling is unaffected (the user must confirm it isn't an emergency), but the category is wrong.
 - Account deletion isn't self-service yet.
+- **Slow "Save and plan" (~20–33 s measured 2026-11-28):** planning runs each automatic step through the execution engine sequentially, each with ~8 database round trips (~2–3 s per step at 130–350 ms per query), plus the page re-render. Pre-existing; backlog X.12.
+- Providers aren't notified of new requests (no SMS/push yet): they must open their inbox, and staff can call them from `/ops/dispatch`.
 
 ## Next action
 0. Founder onboards the first real providers (with consent), ideally with a base-location pin.
 1. Founder makes the Gemini project eligible (verify it, or enable billing). Then restart the server and run `npm run test:e2e-workspace`: it detects AI mode automatically. Review ~10 real conversations for honesty and question quality.
-2. Commit Phases 3–4 + Gemini (with founder approval).
-3. Phase 8: quotations (send the brief to providers the user selects, with approval; record responses; compare). Sending needs a real channel: SwaDe team (assisted, Phase 10-lite) or an approved messaging integration.
+3. Founder approves committing Phase 8 (quotations + ask more providers).
+4. Phase 9: choose a quote → booking approval → provider confirmation, modification and cancellation.

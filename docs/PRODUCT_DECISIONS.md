@@ -135,3 +135,15 @@
 ## D35: Free map stack
 - **Decision:** Leaflet + OpenStreetMap tiles, PostGIS in Supabase, no paid maps or geocoding API. Tile URL configurable for scale.
 - **Why:** Budget. The pilot's traffic fits OSM's usage policy, and switching tile providers is a config change.
+
+## D36: Quotations go through an inbox or a SwaDe team member, never an unapproved message
+- **Decision:** After the customer approves recipients and the exact brief, providers with a SwaDe account get it in `/providers/inbox`; others are called by a SwaDe team member (`/ops/dispatch`) who records the reply and how it was obtained. No SMS/WhatsApp yet (no paid API; Phase 13 notifications).
+- **Why:** A real, lawful channel today at zero cost, honest about who is doing what (per-provider status says "inbox" or "SwaDe team").
+
+## D37: The customer's identity and budget stay private by default
+- **Decision:** Providers see the job (service, details, written location, timing), not the customer's name, phone, email or map pin. The budget is shared only if the customer opts in. Contact details are exchanged only at booking (Phase 9), with approval.
+- **Why:** Privacy, and quotes that aren't anchored to the budget.
+
+## D38: Quotes are immutable; choosing one is Phase 9
+- **Decision:** A submitted quote can't be edited (a new quote needs a new request). Choosing a quote is the booking approval (`confirm_paid_booking`), which SwaDe won't ask for until it can actually book (Phase 9).
+- **Why:** What the customer compares must be exactly what was offered; and no approval for an action SwaDe can't perform (D24).

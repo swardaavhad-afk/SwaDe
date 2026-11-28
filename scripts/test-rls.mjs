@@ -497,6 +497,214 @@ try {
       const { data: closedLoc } = await admin.from("tasks").select("service_lat, service_lng, location_source").eq("id", locTask.id).single();
       check("task location is deleted when the task closes", closedLoc.service_lat === null && closedLoc.service_lng === null && closedLoc.location_source === null);
 
+      // ----------------------------------------------- quotations (Phase 8)
+      const { error: qrTableErr } = await admin.from("quote_requests").select("id").limit(1);
+      if (qrTableErr?.code === "PGRST205") {
+        console.log("SKIP  quotation checks: 20261129120000_quotations.sql not applied yet");
+      } else {
+        await admin.from("providers").update({ listing_status: "listed", listed_at: new Date().toISOString() }).eq("id", listed.id);
+        const prov = await makeUser("provider");
+        leftoverUsers.push(prov.id); // deleted at the end (after the providers)
+        await admin.from("providers").update({ owner_user_id: prov.id }).eq("id", listed.id);
+        const { data: qTask } = await a.client
+          .from("tasks")
+          .insert({ user_id: a.id, title: "Quotes test", request_text: "Need a plumber (test data)" })
+          .select("id")
+          .single();
+        const future = new Date(Date.now() + 3600_000).toISOString();
+        const { data: qAp } = await admin
+          .from("task_approvals")
+          .insert({
+            task_id: qTask.id,
+            user_id: a.id,
+            action: "send_quotation_request",
+            risk: "medium",
+            summary: "Send your request to 1 provider",
+            expires_at: future,
+            details: { providers: [{ id: listed.id, name: "RLS Test Plumbing (test data)" }], brief: "Quotation request: Plumbing" },
+          })
+          .select("id")
+          .single();
+        const reqBase = {
+          task_id: qTask.id,
+          user_id: a.id,
+          approval_id: qAp.id,
+          brief: "Quotation request: Plumbing",
+          category_id: "plumbing",
+          expires_at: new Date(Date.now() + 48 * 3600_000).toISOString(),
+        };
+        const { error: pendingApErr } = await admin
+          .from("quote_requests")
+          .insert({ ...reqBase, provider_id: listed.id, provider_name: "X", channel: "provider_inbox", status: "sent" });
+        check("no request without an approved approval", pendingApErr?.code === "42501", pendingApErr?.code);
+        await admin.from("task_approvals").update({ status: "approved" }).eq("id", qAp.id);
+        const { error: notCoveredErr } = await admin
+          .from("quote_requests")
+          .insert({ ...reqBase, provider_id: pending.id, provider_name: "X", channel: "assisted" });
+        check("no request to a provider the approval doesn't name", notCoveredErr?.code === "42501", notCoveredErr?.code);
+        const { error: inboxQueuedErr } = await admin
+          .from("quote_requests")
+          .insert({ ...reqBase, provider_id: listed.id, provider_name: "X", channel: "provider_inbox", status: "queued" });
+        check("inbox requests are delivered (never queued)", inboxQueuedErr?.code === "23514", inboxQueuedErr?.code);
+        const { data: qr, error: qrErr } = await admin
+          .from("quote_requests")
+          .insert({ ...reqBase, provider_id: listed.id, provider_name: "RLS Test Plumbing (test data)", channel: "provider_inbox", status: "sent" })
+          .select("id, sent_at")
+          .single();
+        check("an approved request is created and stamped as sent", !qrErr && qr?.sent_at !== null, qrErr?.message);
+        const { error: userQrErr } = await a.client.from("quote_requests").insert({ ...reqBase, provider_id: listed.id, provider_name: "X", channel: "assisted" });
+        check("users cannot create quote requests", Boolean(userQrErr), userQrErr?.code);
+
+        const { data: ownQr } = await a.client.from("quote_requests").select("id, status").eq("id", qr.id);
+        const { data: otherQr } = await b.client.from("quote_requests").select("id").eq("id", qr.id);
+        const { data: provQr } = await prov.client.from("quote_requests").select("id, brief").eq("id", qr.id);
+        check("customer and addressed provider read the request; others don't", ownQr?.length === 1 && otherQr?.length === 0 && provQr?.length === 1);
+        const { error: provUserIdErr } = await prov.client.from("quote_requests").select("user_id").eq("id", qr.id);
+        check("providers can't see who the customer is", Boolean(provUserIdErr), provUserIdErr?.code);
+        const { error: noteReadErr } = await a.client.from("quote_requests").select("contact_note").eq("id", qr.id);
+        check("staff contact notes aren't readable by users", Boolean(noteReadErr), noteReadErr?.code);
+        const { error: scopeErr } = await admin.from("quote_requests").update({ brief: "changed" }).eq("id", qr.id);
+        check("a request's brief can't change after sending", scopeErr?.code === "42501", scopeErr?.code);
+
+        const quote = {
+          request_id: qr.id,
+          task_id: qTask.id,
+          user_id: a.id,
+          provider_id: listed.id,
+          provider_name: "RLS Test Plumbing (test data)",
+          price_type: "fixed",
+          amount_minor: 150000,
+          scope: "Fix the leak (test data)",
+          source: "provider",
+          recorded_by: prov.id,
+        };
+        const { error: userQErr } = await prov.client.from("quotations").insert(quote);
+        check("providers can't write quotes directly (server only)", Boolean(userQErr), userQErr?.code);
+        const { error: noAmountErr } = await admin.from("quotations").insert({ ...quote, amount_minor: null });
+        check("a fixed-price quote needs an amount", noAmountErr?.code === "23514", noAmountErr?.code);
+        const { error: staffNoNoteErr } = await admin.from("quotations").insert({ ...quote, source: "staff" });
+        check("staff-recorded quotes must say how they were obtained", staffNoNoteErr?.code === "23514", staffNoNoteErr?.code);
+        const { data: q, error: qErr } = await admin.from("quotations").insert(quote).select("id").single();
+        check("a quote is accepted for an open request", !qErr, qErr?.message);
+        await admin.from("quote_requests").update({ status: "quoted" }).eq("id", qr.id);
+        const { error: qEditErr } = await admin.from("quotations").update({ amount_minor: 1 }).eq("id", q.id);
+        check("quotes can't be changed after submission", qEditErr?.code === "42501", qEditErr?.code);
+        const { error: backErr } = await admin.from("quote_requests").update({ status: "sent" }).eq("id", qr.id);
+        check("request status only moves forward", backErr?.code === "23514", backErr?.code);
+        const { data: custQ } = await a.client.from("quotations").select("id, amount_minor").eq("id", q.id);
+        const { data: provQ } = await prov.client.from("quotations").select("id").eq("id", q.id);
+        const { data: otherQ } = await b.client.from("quotations").select("id").eq("id", q.id);
+        check("customer and provider read the quote; others don't", custQ?.length === 1 && provQ?.length === 1 && otherQ?.length === 0);
+        const { error: srcNoteErr } = await a.client.from("quotations").select("source_note, recorded_by").eq("id", q.id);
+        check("internal quote fields aren't readable by users", Boolean(srcNoteErr), srcNoteErr?.code);
+
+        // Expired requests can't be answered; closing a task cancels open requests.
+        const { data: t2 } = await a.client.from("tasks").insert({ user_id: a.id, title: "Quotes test 2", request_text: "Need a plumber (test data)" }).select("id").single();
+        const { data: ap2 } = await admin
+          .from("task_approvals")
+          .insert({
+            task_id: t2.id,
+            user_id: a.id,
+            action: "send_quotation_request",
+            risk: "medium",
+            summary: "Send",
+            expires_at: future,
+            details: { providers: [{ id: listed.id, name: "R" }, { id: pending.id, name: "P" }], brief: "B" },
+          })
+          .select("id")
+          .single();
+        await admin.from("task_approvals").update({ status: "approved" }).eq("id", ap2.id);
+        const base2 = { task_id: t2.id, user_id: a.id, approval_id: ap2.id, brief: "B" };
+        const { data: expiredReq } = await admin
+          .from("quote_requests")
+          .insert({ ...base2, provider_id: listed.id, provider_name: "R", channel: "provider_inbox", status: "sent", expires_at: new Date(Date.now() - 60_000).toISOString() })
+          .select("id")
+          .single();
+        const { error: lateErr } = await admin
+          .from("quotations")
+          .insert({ ...quote, request_id: expiredReq.id, task_id: t2.id });
+        check("an expired request can't be answered", lateErr?.code === "23514", lateErr?.code);
+        const { data: openReq } = await admin
+          .from("quote_requests")
+          .insert({ ...base2, provider_id: pending.id, provider_name: "P", channel: "assisted", expires_at: future })
+          .select("id")
+          .single();
+        await admin.from("tasks").update({ state: "CANCELLED" }).eq("id", t2.id);
+        const { data: afterClose } = await admin.from("quote_requests").select("status").eq("id", openReq.id).single();
+        check("closing a task cancels its open requests", afterClose?.status === "cancelled", afterClose?.status);
+        const { data: anonQr } = await anonClient.from("quote_requests").select("id");
+        check("anonymous users read no quote requests", !anonQr || anonQr.length === 0);
+
+        // Ask more providers (8.8): back to the plan after a round, nobody asked twice, per-task cap.
+        const { data: roundEdge } = await admin
+          .from("task_state_transitions")
+          .select("from_state")
+          .eq("from_state", "WAITING_FOR_PROVIDER")
+          .eq("to_state", "PLANNED");
+        if (!roundEdge?.length) {
+          console.log("SKIP  quote round checks: 20261129150000_quote_rounds.sql not applied yet");
+        } else {
+          const { error: dupErr } = await admin
+            .from("quote_requests")
+            .insert({ ...reqBase, provider_id: listed.id, provider_name: "RLS Test Plumbing (test data)", channel: "provider_inbox", status: "sent" });
+          check("a provider can't be asked twice for the same task", dupErr?.code === "23505", dupErr?.code);
+
+          const { data: t3 } = await a.client.from("tasks").insert({ user_id: a.id, title: "Rounds test", request_text: "Need a plumber (test data)" }).select("id").single();
+          let walked = true;
+          for (const s of ["UNDERSTANDING", "PLANNED", "AWAITING_APPROVAL", "APPROVED", "EXECUTING", "WAITING_FOR_PROVIDER", "PLANNED"]) {
+            const { error } = await admin.from("tasks").update({ state: s }).eq("id", t3.id);
+            if (error) walked = false;
+          }
+          check("a task can return to its plan after requests went out (another round)", walked);
+
+          const many = Array.from({ length: 16 }, (_, i) => ({ ...baseProvider, business_name: `RLS Cap ${i} (test data)`, phone: phoneFor() }));
+          const { data: capProviders, error: capProvErr } = await admin.from("providers").insert(many).select("id");
+          if (capProvErr || capProviders?.length !== 16) {
+            check("cap test providers created", false, capProvErr?.message);
+          } else {
+            const { data: capAp } = await admin
+              .from("task_approvals")
+              .insert({
+                task_id: t3.id,
+                user_id: a.id,
+                action: "send_quotation_request",
+                risk: "medium",
+                summary: "Send",
+                expires_at: future,
+                details: { providers: capProviders.map((p) => ({ id: p.id, name: "C" })), brief: "B" },
+              })
+              .select("id")
+              .single();
+            await admin.from("task_approvals").update({ status: "approved" }).eq("id", capAp.id);
+            const capBase = { task_id: t3.id, user_id: a.id, approval_id: capAp.id, brief: "B", provider_name: "C", channel: "assisted", expires_at: future };
+            const { error: fifteenErr } = await admin.from("quote_requests").insert(capProviders.slice(0, 15).map((p) => ({ ...capBase, provider_id: p.id })));
+            check("up to 15 providers can be asked for one task", !fifteenErr, fifteenErr?.message);
+            const { error: sixteenthErr } = await admin.from("quote_requests").insert({ ...capBase, provider_id: capProviders[15].id });
+            check("a 16th provider is refused for the same task (dispatch cap)", sixteenthErr?.code === "23514", sixteenthErr?.code);
+            await admin.from("tasks").update({ state: "CANCELLED" }).eq("id", t3.id);
+            await admin.from("providers").delete().in("id", capProviders.map((p) => p.id));
+          }
+        }
+
+        // Erasure: deleting the account that recorded a quote, or the provider record, keeps the quote.
+        const { error: provDelErr } = await admin.auth.admin.deleteUser(prov.id);
+        const { data: qAfterUser } = await admin.from("quotations").select("recorded_by, amount_minor").eq("id", q.id).single();
+        check(
+          "deleting the account that recorded a quote keeps the quote, unlinked (needs 20261129130000)",
+          !provDelErr && qAfterUser?.recorded_by === null && Number(qAfterUser?.amount_minor) === 150000,
+          provDelErr?.message,
+        );
+        const { error: listedDelErr } = await admin.from("providers").delete().eq("id", listed.id);
+        const { data: qAfterProv } = await admin.from("quotations").select("provider_id, provider_name").eq("id", q.id).single();
+        check(
+          "deleting a provider keeps its quotes with the name snapshot (needs 20261129130000)",
+          !listedDelErr && qAfterProv?.provider_id === null && qAfterProv?.provider_name.includes("RLS Test Plumbing"),
+          listedDelErr?.message,
+        );
+        const { error: apDelErr } = await admin.from("task_approvals").delete().eq("id", qAp.id);
+        check("an approval that requests depend on can't be deleted on its own", Boolean(apDelErr), apDelErr?.code);
+      }
+
       await admin.from("providers").delete().in("id", [listed.id, pending.id]);
     }
 

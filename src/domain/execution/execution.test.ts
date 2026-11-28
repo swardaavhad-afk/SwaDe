@@ -113,17 +113,30 @@ describe("tool registry", () => {
   });
 
   it("a capability is 'available' exactly when its tool is implemented", () => {
+    // Resolved outside the engine: approvals by the user's decision, collecting quotes by providers' replies.
+    const RESOLVED_BY_PEOPLE = new Set(["approve", "collect_quotes"]);
     for (const kind of STEP_KINDS) {
-      if (kind === "approve") continue;
+      if (RESOLVED_BY_PEOPLE.has(kind)) continue;
       expect(CAPABILITIES[kind].availability === "available", kind).toBe(toolFor(kind)!.implemented);
     }
   });
 
-  it("implemented tools have a run function; external tools are not implemented yet", () => {
+  it("implemented tools have a run function; the only implemented external tool needs approval", () => {
     for (const t of TOOLS) {
       if (t.implemented) expect(typeof t.run).toBe("function");
-      if (t.scope === "external") expect(t.implemented).toBe(false);
+      if (t.scope === "external" && t.implemented) {
+        expect(t.id).toBe("send_quotation_requests");
+        expect(t.action).toBe("send_quotation_request");
+      }
     }
+  });
+
+  it("dispatch uses exactly the approved providers and brief, and refuses without them", () => {
+    const run = toolFor("send_requests")!.run!;
+    const ctx = { category: "plumbing", requirements: EMPTY_REQUIREMENTS };
+    expect(() => run({ ...ctx, approvalDetails: null })).toThrow();
+    const out = run({ ...ctx, approvalDetails: { providers: [{ id: "p1", name: "A" }], brief: "Quotation request: Plumbing" } });
+    expect(out).toEqual({ providers: [{ id: "p1", name: "A" }], brief: "Quotation request: Plumbing" });
   });
 
   it("auto-runs only internal, implemented steps that need no approval", () => {

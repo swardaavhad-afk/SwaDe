@@ -69,10 +69,12 @@ describe("plan templates", () => {
     });
   }
 
-  it("searching SwaDe's own directory is available; nothing that contacts providers or people is", () => {
+  it("search, compare and approved quotation requests are available; booking and arranging are not yet", () => {
     expect(CAPABILITIES.find_providers.availability).toBe("available");
     expect(CAPABILITIES.compare_options.availability).toBe("available");
-    for (const kind of ["send_requests", "collect_quotes", "book", "arrange", "track"] as const) {
+    expect(CAPABILITIES.send_requests.availability).toBe("available");
+    expect(CAPABILITIES.collect_quotes.availability).toBe("available");
+    for (const kind of ["book", "arrange", "track"] as const) {
       expect(CAPABILITIES[kind].availability).not.toBe("available");
     }
     expect(STEP_KINDS.every((k) => CAPABILITIES[k])).toBe(true);
@@ -88,6 +90,7 @@ describe("quotation brief", () => {
     expect(brief).toContain("Budget: up to ₹40,000");
     expect(brief).toContain("Where: Interior");
     expect(brief).toContain("Approximate area (sq ft): 1100");
+    expect(buildQuotationBrief("Painting", req, [], { includeBudget: false })).not.toContain("Budget");
     expect(brief).toContain("Warranty");
     expect(brief).not.toMatch(/provider name|rating|₹\d+ (per|for)/i);
   });

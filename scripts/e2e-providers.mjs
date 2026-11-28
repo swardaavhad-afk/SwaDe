@@ -83,7 +83,7 @@ async function createTask(page, text) {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify(text)});
     el.closest('form').requestSubmit();
   })()`);
-  await page.waitFor(`/\\/app\\/tasks\\/[0-9a-f-]{36}/.test(location.pathname)`, { label: "task page", timeout: 45000 });
+  await page.waitFor(`/\\/app\\/tasks\\/[0-9a-f-]{36}/.test(location.pathname)`, { label: "task page", timeout: 90000 /* creation + planning measured at ~37 s (backlog X.12) */ });
   return /\/app\/tasks\/([0-9a-f-]{36})/.exec(await page.path())[1];
 }
 

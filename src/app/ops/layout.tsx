@@ -21,6 +21,9 @@ export default function OpsLayout({ children }: LayoutProps<"/ops">) {
             <Link href="/ops/providers" className="rounded-full px-3 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
               Providers
             </Link>
+            <Link href="/ops/dispatch" className="rounded-full px-3 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
+              Dispatch
+            </Link>
             <Link href="/ops/demand" className="rounded-full px-3 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
               Demand
             </Link>

@@ -295,6 +295,94 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      quote_requests: {
+        Row: {
+          id: string;
+          task_id: string;
+          user_id: string;
+          provider_id: string | null;
+          approval_id: string;
+          provider_name: string;
+          brief: string;
+          category_id: string | null;
+          channel: "provider_inbox" | "assisted";
+          status: "queued" | "sent" | "quoted" | "declined" | "cancelled";
+          sent_at: string | null;
+          sent_by: string | null;
+          contact_note: string | null;
+          responded_at: string | null;
+          decline_reason: string | null;
+          expires_at: string;
+          created_at: string;
+        };
+        Insert: {
+          task_id: string;
+          user_id: string;
+          provider_id: string | null;
+          approval_id: string;
+          provider_name: string;
+          brief: string;
+          category_id?: string | null;
+          channel: "provider_inbox" | "assisted";
+          status?: "queued" | "sent";
+          sent_at?: string | null;
+          sent_by?: string | null;
+          expires_at: string;
+        };
+        Update: {
+          status?: "queued" | "sent" | "quoted" | "declined" | "cancelled";
+          sent_by?: string | null;
+          contact_note?: string | null;
+          decline_reason?: string | null;
+        };
+        Relationships: [];
+      };
+      quotations: {
+        Row: {
+          id: string;
+          request_id: string;
+          task_id: string;
+          user_id: string;
+          provider_id: string | null;
+          provider_name: string;
+          price_type: "fixed" | "estimate" | "inspection_first";
+          amount_minor: number | null;
+          visit_charge_minor: number | null;
+          scope: string;
+          materials: string | null;
+          timing: string | null;
+          exclusions: string | null;
+          warranty: string | null;
+          valid_until: string | null;
+          notes: string | null;
+          source: "provider" | "staff";
+          recorded_by: string | null;
+          source_note: string | null;
+          created_at: string;
+        };
+        Insert: {
+          request_id: string;
+          task_id: string;
+          user_id: string;
+          provider_id: string | null;
+          provider_name: string;
+          price_type: "fixed" | "estimate" | "inspection_first";
+          amount_minor?: number | null;
+          visit_charge_minor?: number | null;
+          scope: string;
+          materials?: string | null;
+          timing?: string | null;
+          exclusions?: string | null;
+          warranty?: string | null;
+          valid_until?: string | null;
+          notes?: string | null;
+          source: "provider" | "staff";
+          recorded_by?: string | null;
+          source_note?: string | null;
+        };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
       service_demand: {
         Row: {
           id: string;
@@ -456,6 +544,10 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      my_provider_ids: {
+        Args: Record<string, never>;
+        Returns: string[];
+      };
       search_nearby_providers: {
         Args: { p_category: string; p_lat: number; p_lng: number; p_radius_km: number };
         Returns: {

@@ -21,6 +21,16 @@ export interface ApprovalCardProps {
   risk: "low" | "medium" | "high";
   amountMinor: number | null;
   expiresAt: string;
+  /** The approval's immutable scope, e.g. which providers get which brief. */
+  details?: unknown;
+}
+
+function scopeOf(details: unknown): { providers: string[]; brief: string | null } {
+  const d = details && typeof details === "object" && !Array.isArray(details) ? (details as Record<string, unknown>) : {};
+  const providers = Array.isArray(d.providers)
+    ? d.providers.map((p) => (p && typeof p === "object" ? String((p as Record<string, unknown>).name ?? "") : "")).filter(Boolean)
+    : [];
+  return { providers, brief: typeof d.brief === "string" ? d.brief : null };
 }
 
 /**
@@ -28,9 +38,10 @@ export interface ApprovalCardProps {
  * expiry. Nothing happens until the user presses Approve. High-risk requests
  * also need an explicit confirmation (checked again on the server).
  */
-export function ApprovalCard({ id, summary, risk, amountMinor, expiresAt }: ApprovalCardProps) {
+export function ApprovalCard({ id, summary, risk, amountMinor, expiresAt, details }: ApprovalCardProps) {
   const [state, action] = useActionState(decideApprovalAction, idle);
   const [confirmed, setConfirmed] = useState(false);
+  const scope = scopeOf(details);
 
   return (
     <div role="group" aria-label="Approval request" className="mt-2 rounded-xl bg-amber-soft/60 p-4 ring-1 ring-amber/20">
@@ -54,6 +65,20 @@ export function ApprovalCard({ id, summary, risk, amountMinor, expiresAt }: Appr
           </dd>
         </div>
       </dl>
+
+      {scope.brief ? (
+        <div className="mt-3 space-y-2 text-sm">
+          <p className="text-ink">
+            <span className="font-medium">Goes to: </span>
+            {scope.providers.join(", ")}
+          </p>
+          <details className="rounded-lg bg-surface ring-1 ring-line" open>
+            <summary className="cursor-pointer px-3 py-2 font-medium text-accent">Exactly what they&apos;ll receive</summary>
+            <pre className="overflow-x-auto px-3 pb-3 font-sans text-sm leading-relaxed whitespace-pre-wrap text-ink">{scope.brief}</pre>
+          </details>
+          <p className="text-xs text-ink-muted">Not shared: your name, phone number, email or map location. Providers reply through SwaDe.</p>
+        </div>
+      ) : null}
 
       {state.status === "error" ? (
         <p role="alert" className="mt-3 text-sm text-danger">

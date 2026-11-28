@@ -65,6 +65,18 @@ describe("task state machine", () => {
     expect(checkTransition("AWAITING_APPROVAL", "OPTIONS_READY", { actor: "user" })).toMatchObject({ ok: true });
   });
 
+  it("only the customer can return to the plan to ask more providers", () => {
+    for (const from of ["WAITING_FOR_PROVIDER", "OPTIONS_READY"] as const) {
+      expect(checkTransition(from, "PLANNED", { actor: "user" })).toMatchObject({ ok: true });
+      for (const actor of ["ai", "system", "operator", "provider"] as const) {
+        expect(checkTransition(from, "PLANNED", { actor })).toMatchObject({ ok: false, reason: "ACTOR_NOT_PERMITTED" });
+      }
+    }
+    // Not from states where nothing was sent yet or that are under way.
+    expect(checkTransition("CONFIRMED", "PLANNED", { actor: "user" })).toMatchObject({ ok: false, reason: "NOT_ALLOWED" });
+    expect(checkTransition("EXECUTING", "PLANNED", { actor: "user" })).toMatchObject({ ok: false, reason: "NOT_ALLOWED" });
+  });
+
   it("execution directly from a plan needs an approval or low-risk clearance", () => {
     expect(checkTransition("PLANNED", "EXECUTING", { actor: "system" })).toMatchObject({ ok: false });
     expect(checkTransition("PLANNED", "EXECUTING", { actor: "system", hasValidApproval: true })).toMatchObject({

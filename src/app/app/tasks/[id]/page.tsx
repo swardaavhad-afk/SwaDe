@@ -19,7 +19,10 @@ import { TASK_STATE_LABELS, TERMINAL_STATES } from "@/domain/tasks/states";
 import { isAiAvailable } from "@/server/ai/registry";
 import { listAreas, listCategories } from "@/server/catalog/service";
 import { loadLiveAvailability } from "@/server/geo/nearby";
+import { planAlreadySent } from "@/server/quotes/rounds";
+import { candidatesFrom } from "@/server/quotes/shortlist";
 import { DEFAULT_MAX_RADIUS_KM } from "@/domain/geo/nearby";
+import { MAX_PROVIDERS_PER_TASK, MAX_SHORTLIST, askMoreStatus } from "@/domain/quotes/quotes";
 import type { CategoryDetails } from "@/domain/catalog/request-fields";
 import { getMyTask, type EventRow, type TaskDetail } from "@/server/tasks/queries";
 
@@ -209,6 +212,10 @@ async function WorkArea({ detail, closed }: { detail: TaskDetail; closed: boolea
         canSearchAgain={task.state === "PLANNED"}
         demandRequested={detail.demandRequested}
         live={live}
+        quoteRequests={detail.quoteRequests}
+        quotations={detail.quotations}
+        shortlist={shortlistFor(detail, values)}
+        askMore={askMoreFor(detail)}
       />
       {!closed && task.state === "PLANNED" ? (
         <details className="rounded-[1.25rem] bg-surface ring-1 ring-line">
@@ -241,6 +248,12 @@ const EVENT_LABELS: Record<string, string> = {
   approval_expired: "Approval request expired",
   discovery_refreshed: "Searched the directory again",
   providers_requested: "You asked SwaDe to find providers",
+  location_set: "Service location set by you",
+  quote_requests_sent: "Requests sent to the providers you approved",
+  quote_request_contacted: "A SwaDe team member contacted a provider",
+  quote_received: "Quote received",
+  quote_declined: "A provider declined",
+  quotes_ready: "Quotes ready to compare",
   task_cancelled: "Cancelled by you",
   assistant_turn: "Updated by SwaDe's assistant",
   classification_started: "Reviewed",
@@ -356,4 +369,29 @@ function TaskSkeleton() {
       <div className="h-40 w-5/6 animate-pulse rounded-2xl bg-surface-muted" />
     </div>
   );
+}
+
+/** Providers the customer can pick to ask for quotes: only while the plan is open and can send requests. */
+function shortlistFor(detail: TaskDetail, values: Partial<ExtractedRequirements>) {
+  const plan = detail.plan;
+  if (!plan || detail.task.state !== "PLANNED") return null;
+  const send = plan.steps.find((s) => s.kind === "send_requests");
+  const find = plan.steps.find((s) => s.kind === "find_providers" && s.status === "done");
+  if (!send || send.availability !== "available" || !find) return null;
+  // Earlier rounds: providers already asked aren't offered again, and the per-task cap applies.
+  const asked = new Set(detail.quoteRequests.map((r) => r.provider_id));
+  const found = candidatesFrom(find.result);
+  const candidates = found.filter((c) => !asked.has(c.id));
+  const max = Math.max(0, Math.min(MAX_SHORTLIST, MAX_PROVIDERS_PER_TASK - detail.quoteRequests.length));
+  return { candidates: max > 0 ? candidates : [], hasBudget: Boolean(values.budget_inr), max, alreadyAsked: found.length - candidates.length };
+}
+
+/** Another round of requests is possible once the current one has finished. */
+function askMoreFor(detail: TaskDetail): { remaining: number } | null {
+  const { state } = detail.task;
+  const sent = detail.plan ? planAlreadySent(detail.plan.steps) : false;
+  // PLANNED + a plan that already sent = an interrupted earlier attempt: offer a retry.
+  if (!sent || (state !== "WAITING_FOR_PROVIDER" && state !== "OPTIONS_READY" && state !== "PLANNED")) return null;
+  const status = askMoreStatus(detail.quoteRequests.map((r) => ({ status: r.status, expiresAt: r.expires_at })));
+  return status.ok ? { remaining: status.remaining } : null;
 }

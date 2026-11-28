@@ -26,6 +26,13 @@ A user who has installed the native SwaDe Android app, explicitly enabled the fe
 13. Clear privacy controls, microphone indicators, a visible listening state, data minimisation and security.
 14. A dedicated native Android app, because the web/PWA cannot reliably listen in the background (see §4).
 15. iOS investigated separately (see §5).
+16. Mute control (stop listening temporarily without disabling) and a disable switch that turns the assistant off entirely and stops all capture.
+17. Voice notifications: spoken read-outs of task updates (quote received, provider replied), opt-in per user and never including private details on a locked screen.
+18. Once the native app exists, the assistant works without the web app being open, subject to Android's restrictions and the user's permissions.
+19. No covert recording, ever: explicit consent, a visible listening indicator whenever the mic is open, and no audio retained by default.
+
+### Founder requirements re-confirmed (2026-11-28, second directive)
+The founder restated this epic as **FUTURE / DEFERRED**: do not interrupt current work, do not start native Android development, and do not add microphone permissions or background listening to the web app in the current phase. Each restated capability is covered above (items 1–19), in §6 (privacy) and §7 (architecture). The core architectural rule is unchanged: **voice is another interface to the shared task engine, authorisation, lifecycle and safety systems, never a separate execution path.**
 
 ---
 
@@ -120,3 +127,12 @@ Explicitly **not** done now: no audio storage, no STT/TTS integrations, no mobil
 - Voice approvals: the server refuses voice approval for high-risk actions. Biometric/PIN path works. Replayed audio can't approve.
 - Accessibility: usable by users who can't easily type or read the screen.
 - Regression: voice-created tasks behave identically to typed tasks (same e2e assertions).
+
+---
+
+## 9. Readiness reassessments
+
+| Checkpoint | Met | Not met | Verdict |
+| --- | --- | --- | --- |
+| End of Phase 6 (2026-11-28) | P2, P3 | P1, P4–P8 | Not ready |
+| End of Phase 8, quotations (2026-11-28) | P2, P3. P4 progressing: discovery → shortlist → approved dispatch → quotes → comparison is verified end to end with labelled test fixtures, but not with real users or a booking | P1 (Gemini 403), P4 (real users + booking, Phase 9), P5 (no notifications), P6 (no CSP / audit), P7 (no native API), P8 (no paid AI tier) | **Not ready.** Earliest sensible reassessment: after Phase 9 (booking) and Phase 13 (notifications) |

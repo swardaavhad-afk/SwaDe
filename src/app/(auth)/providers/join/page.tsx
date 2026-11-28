@@ -77,6 +77,11 @@ async function Join() {
             <AvailabilityControls mode="provider" availableUntil={existing.available_until} />
           </div>
         ) : null}
+        {existing.listing_status === "listed" ? (
+          <a href="/providers/inbox" className="inline-block text-sm font-medium text-accent hover:underline">
+            Open your quote requests inbox
+          </a>
+        ) : null}
       </div>
     );
   }

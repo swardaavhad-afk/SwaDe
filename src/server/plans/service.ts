@@ -65,6 +65,61 @@ export async function ensurePlan(userId: string, taskId: string): Promise<PlanOu
   const draft = buildPlan(intent);
   if (!draft) return "not_plannable";
 
+  const created = await insertPlanVersion({ taskId, userId, draft, snapshot, activeId: active?.id ?? null });
+  if (created === "conflict") return "unchanged";
+  if (!created) return "failed";
+  const { planId, version } = created;
+  const admin = systemWriter();
+
+  const first = !active;
+  if (task.state === "UNDERSTANDING") {
+    await transitionTask({
+      taskId,
+      userId,
+      from: "UNDERSTANDING",
+      to: "PLANNED",
+      actor: "system",
+      type: "plan_ready",
+      data: { plan_version: version, template: draft.template },
+    });
+  } else {
+    await admin.from("task_events").insert({
+      task_id: taskId,
+      user_id: userId,
+      type: "plan_updated",
+      actor: "system",
+      data: { plan_version: version },
+    });
+  }
+
+  // Run the steps SwaDe can do itself, through the execution engine (audited).
+  const done = await runAutoSteps(userId, planId);
+  await admin.from("task_messages").insert({
+    task_id: taskId,
+    user_id: userId,
+    role: "system",
+    content: first
+      ? `Your plan is ready: ${draft.steps.length} steps, ${done} already done. Steps that need providers aren't available yet, and nothing will be sent or booked without your approval.`
+      : `Your plan was updated to match your new details (version ${version}).`,
+    metadata: { kind: "plan", plan_version: version },
+  });
+
+  return first ? "created" : "updated";
+}
+
+/**
+ * Supersede the active plan (if any) and insert a new version with its steps.
+ * "conflict": another request created the active plan concurrently.
+ * Callers must have verified ownership with the user's RLS client first.
+ */
+export async function insertPlanVersion(params: {
+  taskId: string;
+  userId: string;
+  draft: NonNullable<ReturnType<typeof buildPlan>>;
+  snapshot: unknown;
+  activeId: string | null;
+}): Promise<{ planId: string; version: number } | "conflict" | null> {
+  const { taskId, userId, draft, snapshot, activeId } = params;
   const admin = systemWriter();
   const { data: latest } = await admin
     .from("task_plans")
@@ -75,11 +130,11 @@ export async function ensurePlan(userId: string, taskId: string): Promise<PlanOu
     .maybeSingle();
   const version = (latest?.version ?? 0) + 1;
 
-  if (active) {
-    const { error } = await admin.from("task_plans").update({ status: "superseded" }).eq("id", active.id).eq("user_id", userId);
+  if (activeId) {
+    const { error } = await admin.from("task_plans").update({ status: "superseded" }).eq("id", activeId).eq("user_id", userId);
     if (error) {
       console.error("[plans] supersede failed", error.code);
-      return "failed";
+      return null;
     }
   }
 
@@ -90,9 +145,9 @@ export async function ensurePlan(userId: string, taskId: string): Promise<PlanOu
     .single();
   if (planErr || !plan) {
     // 23505 = another request created the active plan concurrently: treat as done.
-    if (planErr?.code === "23505") return "unchanged";
+    if (planErr?.code === "23505") return "conflict";
     console.error("[plans] insert plan failed", planErr?.code);
-    return "failed";
+    return null;
   }
 
   const { error: stepsErr } = await admin.from("task_steps").insert(
@@ -118,43 +173,10 @@ export async function ensurePlan(userId: string, taskId: string): Promise<PlanOu
     console.error("[plans] insert steps failed", stepsErr.code);
     // Don't leave a step-less active plan behind.
     await admin.from("task_plans").update({ status: "superseded" }).eq("id", plan.id);
-    return "failed";
+    return null;
   }
 
-  const first = !active;
-  if (task.state === "UNDERSTANDING") {
-    await transitionTask({
-      taskId,
-      userId,
-      from: "UNDERSTANDING",
-      to: "PLANNED",
-      actor: "system",
-      type: "plan_ready",
-      data: { plan_version: version, template: draft.template },
-    });
-  } else {
-    await admin.from("task_events").insert({
-      task_id: taskId,
-      user_id: userId,
-      type: "plan_updated",
-      actor: "system",
-      data: { plan_version: version },
-    });
-  }
-
-  // Run the steps SwaDe can do itself, through the execution engine (audited).
-  const done = await runAutoSteps(userId, plan.id);
-  await admin.from("task_messages").insert({
-    task_id: taskId,
-    user_id: userId,
-    role: "system",
-    content: first
-      ? `Your plan is ready: ${draft.steps.length} steps, ${done} already done. Steps that need providers aren't available yet, and nothing will be sent or booked without your approval.`
-      : `Your plan was updated to match your new details (version ${version}).`,
-    metadata: { kind: "plan", plan_version: version },
-  });
-
-  return first ? "created" : "updated";
+  return { planId: plan.id, version };
 }
 
 /**

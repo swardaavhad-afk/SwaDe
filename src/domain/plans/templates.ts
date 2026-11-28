@@ -38,11 +38,14 @@ interface StepSpec {
 
 const TEMPLATES: Partial<Record<Intent, { id: string; steps: StepSpec[] }>> = {
   find_and_book: {
-    id: "find_and_book_v1",
+    id: "find_and_book_v2",
     steps: [
       { kind: "confirm_requirements", title: "Confirm what you need", description: "The service, where, and when, as you described it." },
       { kind: "find_providers", title: "Find suitable providers", description: "Look for providers who serve your area, with the source of every detail shown." },
       { kind: "compare_options", title: "Compare options", description: "Line up the options side by side so you can choose." },
+      { kind: "approve", title: "Pick providers to ask", description: "You choose which providers receive your request, and approve sending it.", gates: "send_quotation_request" },
+      { kind: "send_requests", title: "Ask the providers you picked", description: "SwaDe sends your request and records every reply." },
+      { kind: "collect_quotes", title: "Compare their replies", description: "Line up price, what's included, timing and warranty." },
       { kind: "approve", title: "Your choice and approval", description: "You pick a provider and approve before anything is booked.", gates: "confirm_paid_booking" },
       { kind: "book", title: "Book the provider", description: "Confirm the booking with the provider you chose." },
       { kind: "track", title: "Track the visit", description: "Follow up on timing and any changes." },

@@ -17,12 +17,13 @@ export const TRANSITIONS: Readonly<Record<TaskState, readonly TaskState[]>> = {
   NEEDS_INFORMATION: ["UNDERSTANDING", "CANCELLED"],
   PLANNED: ["DISCOVERY", "AWAITING_APPROVAL", "EXECUTING", "REQUIRES_HUMAN", "CANCELLED"],
   DISCOVERY: ["OPTIONS_READY", "NEEDS_INFORMATION", "REQUIRES_HUMAN", "FAILED", "CANCELLED"],
-  OPTIONS_READY: ["AWAITING_APPROVAL", "DISCOVERY", "NEEDS_INFORMATION", "CANCELLED"],
+  // → PLANNED: the customer asks more providers (a new plan version: fresh search, new approval).
+  OPTIONS_READY: ["AWAITING_APPROVAL", "DISCOVERY", "NEEDS_INFORMATION", "PLANNED", "CANCELLED"],
   // Declining returns to OPTIONS_READY (when choosing between options) or PLANNED (approving a plan step).
   AWAITING_APPROVAL: ["APPROVED", "OPTIONS_READY", "PLANNED", "CANCELLED"],
   APPROVED: ["EXECUTING", "CANCELLED"],
   EXECUTING: ["WAITING_FOR_PROVIDER", "CONFIRMED", "COMPLETED", "REQUIRES_HUMAN", "FAILED", "CANCELLED"],
-  WAITING_FOR_PROVIDER: ["CONFIRMED", "OPTIONS_READY", "REQUIRES_HUMAN", "FAILED", "CANCELLED"],
+  WAITING_FOR_PROVIDER: ["CONFIRMED", "OPTIONS_READY", "PLANNED", "REQUIRES_HUMAN", "FAILED", "CANCELLED"],
   CONFIRMED: ["IN_PROGRESS", "AWAITING_APPROVAL", "REQUIRES_HUMAN", "CANCELLED"],
   IN_PROGRESS: ["COMPLETED", "REQUIRES_HUMAN", "FAILED"],
   REQUIRES_HUMAN: [
@@ -97,6 +98,12 @@ export function checkTransition(from: TaskState, to: TaskState, ctx: TransitionC
   // AI must not be able to sidestep the approval by routing around it.
   if (from === "AWAITING_APPROVAL" && ctx.actor === "ai" && to !== "CANCELLED") {
     return fail(from, to, "ACTOR_NOT_PERMITTED", "The assistant cannot resolve a pending approval.");
+  }
+
+  // Asking more providers (back to the plan after requests went out) is the
+  // customer's call alone: nobody else may widen who gets contacted.
+  if (to === "PLANNED" && (from === "WAITING_FOR_PROVIDER" || from === "OPTIONS_READY") && ctx.actor !== "user") {
+    return fail(from, to, "ACTOR_NOT_PERMITTED", "Only the customer can ask more providers.");
   }
 
   // Executing straight from PLANNED is only for steps that need no approval;

@@ -12,6 +12,7 @@ import { loadDirectory } from "@/server/providers/directory";
 import { loadNearby } from "@/server/geo/nearby";
 import { DEFAULT_MAX_RADIUS_KM } from "@/domain/geo/nearby";
 import { systemWriter } from "@/server/system/admin-client";
+import { afterDispatch, dispatchQuoteRequests } from "@/server/quotes/dispatch";
 
 /**
  * The execution engine: the only place a plan step runs.
@@ -25,6 +26,12 @@ import { systemWriter } from "@/server/system/admin-client";
  */
 
 export const MAX_TOOL_RUNS_PER_HOUR = 60;
+
+function hasDispatchScope(details: unknown): boolean {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return false;
+  const d = details as Record<string, unknown>;
+  return Array.isArray(d.providers) && d.providers.length > 0 && typeof d.brief === "string" && d.brief.length > 0;
+}
 
 export type ExecuteResult =
   | { ok: true; stepId: string }
@@ -71,7 +78,7 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
     supabase.from("task_steps").select("position, status, kind, result").eq("plan_id", step.plan_id),
     supabase
       .from("task_approvals")
-      .select("id, user_id, task_id, action, amount_minor, status, expires_at")
+      .select("id, user_id, task_id, action, amount_minor, status, expires_at, details")
       .eq("task_id", step.task_id)
       .eq("status", "approved")
       .order("created_at", { ascending: false }),
@@ -120,6 +127,13 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
     return { ok: false, reason: verdict.reason };
   }
 
+  // An approval to contact providers must say exactly who and what. Without that
+  // scope it's refused (and audited) before anything is claimed or sent.
+  if (tool?.effect === "dispatch_quote_requests" && !hasDispatchScope(approvalRow?.details)) {
+    await audit({ userId, taskId: task.id, stepId, toolId, actionKind: action, outcome: "refused", reason: "APPROVAL_INVALID" });
+    return { ok: false, reason: "APPROVAL_INVALID" };
+  }
+
   const admin = systemWriter();
   // Atomic claim: only one caller can move this step out of "pending".
   const { data: claimed } = await admin
@@ -133,7 +147,6 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
     await audit({ userId, taskId: task.id, stepId, toolId, actionKind: action, outcome: "refused", reason: "STEP_NOT_PENDING" });
     return { ok: false, reason: "STEP_NOT_PENDING" };
   }
-
   const req = extractedRequirementsSchema.safeParse(task.requirements);
   const started = Date.now();
   try {
@@ -163,7 +176,25 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
       nearby,
       maxRadiusKm,
       previous,
+      approvalDetails:
+        approvalRow?.details && typeof approvalRow.details === "object" && !Array.isArray(approvalRow.details)
+          ? (approvalRow.details as Record<string, unknown>)
+          : null,
     });
+    // Side effects happen BEFORE the step is marked done: if they fail, the step fails.
+    let dispatched: Awaited<ReturnType<typeof dispatchQuoteRequests>> | null = null;
+    if (tool!.effect === "dispatch_quote_requests") {
+      if (!approval) throw new Error("dispatch without approval");
+      dispatched = await dispatchQuoteRequests({
+        userId,
+        taskId: task.id,
+        approvalId: approval.id,
+        categoryId: task.category,
+        providers: result.providers as { id: string; name: string }[],
+        brief: result.brief as string,
+      });
+      Object.assign(result, { sent: dispatched });
+    }
     const { error } = await admin
       .from("task_steps")
       .update({ status: "done", result: result as Json })
@@ -183,6 +214,7 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
       outcome: "success",
       durationMs: Date.now() - started,
     });
+    if (dispatched) await afterDispatch({ userId, taskId: task.id, planId: step.plan_id, result: dispatched });
     return { ok: true, stepId };
   } catch (e) {
     await admin.from("task_steps").update({ status: "failed" }).eq("id", stepId).eq("user_id", userId);

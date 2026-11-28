@@ -93,7 +93,7 @@ try {
       await noJs.fill("email", user.email);
       await noJs.fill("password", user.password);
       await noJs.eval(`document.querySelector('button[type=submit]').click()`);
-      await noJs.waitFor(`location.pathname === '/app'`, { label: "signed in without JavaScript", timeout: 30000 });
+      await noJs.waitFor(`location.pathname === '/app'`, { label: "signed in without JavaScript", timeout: 60000 });
     } finally {
       await noJs.close();
     }
@@ -125,7 +125,7 @@ try {
 
   await step("creating a task saves it and shows SwaDe's rule-based first reply", async () => {
     await submitTextarea("#new-task-request");
-    await page.waitFor(`/\\/app\\/tasks\\/[0-9a-f-]{36}/.test(location.pathname)`, { label: "task page", timeout: 45000 }); // may include an AI attempt (20 s timeout)
+    await page.waitFor(`/\\/app\\/tasks\\/[0-9a-f-]{36}/.test(location.pathname)`, { label: "task page", timeout: 90000 /* creation + planning measured at ~37 s (backlog X.12) */ }); // may include an AI attempt (20 s timeout)
     taskId = taskIdFromPath(await page.path());
     await page.waitFor(
       `document.body.innerText.includes("SwaDe assistant (AI)") || document.body.innerText.includes("I've saved your request")`,
@@ -212,7 +212,7 @@ try {
     await page.fill("budget_inr", "40000");
     await page.fill("scope", "2BHK, walls only, about 1,100 sq ft, two coats");
     await page.click("Save and plan");
-    await page.waitFor(`document.body.innerText.includes('Prepare a quotation brief')`, { label: "plan", timeout: 30000 });
+    await page.waitFor(`document.body.innerText.includes('Prepare a quotation brief')`, { label: "plan", timeout: 60000 });
     const t = await page.text();
     expect(t.includes("Plan ready"), "status should be 'Plan ready'");
     expect(t.includes("Needs your approval"), "approval steps not marked");
@@ -249,7 +249,7 @@ try {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '35000');
       form.requestSubmit();
     })()`);
-    await page.waitFor(`document.body.innerText.includes('version 2')`, { label: "plan version 2", timeout: 30000 });
+    await page.waitFor(`document.body.innerText.includes('version 2')`, { label: "plan version 2", timeout: 60000 });
     const { data: plans } = await admin.from("task_plans").select("version, status").eq("task_id", taskId).order("version");
     expect(plans.map((x) => `${x.version}:${x.status}`).join() === "1:superseded,2:active", JSON.stringify(plans));
   });
@@ -328,15 +328,17 @@ try {
     expect((await page.text()).includes("Approved by you"), "approve step label");
   });
 
-  await step("an approved action that SwaDe can't perform is refused by the execution engine (and audited)", async () => {
-    // The gated step (send quotation requests) has no implemented tool yet.
+  await step("an approved action without a concrete scope is refused by the execution engine (and audited)", async () => {
+    // The seeded approval doesn't name any providers or a brief, so nothing may be sent.
     const { data: activePlan } = await admin.from("task_plans").select("id").eq("task_id", taskId).eq("status", "active").single();
     const { data: sendStep } = await admin.from("task_steps").select("id, status").eq("plan_id", activePlan.id).eq("kind", "send_requests").single();
     expect(sendStep.status === "pending", "send step must still be pending");
     const { data: runs } = await admin.from("tool_runs").select("outcome, reason").eq("step_id", sendStep.id);
     expect((runs ?? []).length > 0, "the engine should have attempted the approved action");
     expect(runs.every((r) => r.outcome === "refused"), `nothing may have run: ${JSON.stringify(runs)}`);
-    expect(runs.some((r) => r.reason === "CAPABILITY_UNAVAILABLE"), `expected CAPABILITY_UNAVAILABLE: ${JSON.stringify(runs)}`);
+    expect(runs.some((r) => r.reason === "APPROVAL_INVALID"), `expected APPROVAL_INVALID: ${JSON.stringify(runs)}`);
+    const { count: sent } = await admin.from("quote_requests").select("id", { count: "exact", head: true }).eq("task_id", taskId);
+    expect(!sent, "no requests may exist");
     const { data: task } = await admin.from("tasks").select("state").eq("id", taskId).single();
     expect(task.state === "APPROVED", "task must not advance past APPROVED");
   });

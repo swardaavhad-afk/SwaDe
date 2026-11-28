@@ -4,6 +4,10 @@ import { CAPABILITIES, type StepKind } from "@/domain/plans/capabilities";
 import { cn } from "@/lib/cn";
 import type { LiveAvailability } from "@/domain/geo/nearby";
 import type { ApprovalRow, PlanRow, StepRow } from "@/server/tasks/queries";
+import { AskMoreProviders } from "@/components/quotes/ask-more";
+import { QuoteComparison, RequestStatusList } from "@/components/quotes/quote-results";
+import { ShortlistForm } from "@/components/quotes/shortlist-form";
+import type { QuotationRow, QuoteRequestRow } from "@/server/tasks/queries";
 import { ApprovalCard } from "./approval-card";
 import { ComparisonResult, SearchResult } from "./discovery-results";
 import { RequestProviders } from "./request-providers";
@@ -23,6 +27,7 @@ function availabilityLabel(step: StepRow, approval: ApprovalRow | undefined): { 
     return { text: "Waiting for earlier steps", tone: "neutral" };
   }
   if (step.status === "done") return { text: "Done", tone: "accent" };
+  if (step.status === "in_progress" && step.kind === "collect_quotes") return { text: "Waiting for replies", tone: "amber" };
   if (step.availability === "available") return { text: "Ready", tone: "accent" };
   const arrives = CAPABILITIES[step.kind as StepKind]?.arrivesIn;
   if (step.availability === "coming_soon") return { text: arrives ? `Coming soon · ${arrives}` : "Coming soon", tone: "amber" };
@@ -37,6 +42,8 @@ const MODE_COPY: Record<StepRow["execution_mode"], string> = {
 };
 
 function briefOf(step: StepRow): string | null {
+  // The send step's result is the brief that WAS sent; it's shown with the request statuses instead.
+  if (step.kind === "send_requests") return null;
   const r = step.result;
   return r && typeof r === "object" && !Array.isArray(r) && typeof r.brief === "string" ? r.brief : null;
 }
@@ -59,8 +66,25 @@ export function PlanView({
   canSearchAgain = false,
   demandRequested = false,
   live,
+  quoteRequests = [],
+  quotations = [],
+  shortlist,
+  askMore = null,
 }: {
+  /** Providers the customer may still ask (another round), or null when they can't right now. */
+  askMore?: { remaining: number } | null;
   live?: LiveAvailability | null;
+  quoteRequests?: QuoteRequestRow[];
+  quotations?: QuotationRow[];
+  /** Providers the customer can pick to ask for quotes (only when the plan can send requests). */
+  shortlist?: {
+    candidates: { id: string; name: string; note?: string }[];
+    hasBudget: boolean;
+    /** Most providers that can be picked now (shortlist size, or what's left of the per-task cap). */
+    max: number;
+    /** Providers found but left out because they were asked in an earlier round. */
+    alreadyAsked: number;
+  } | null;
   plan: PlanRow & { steps: StepRow[] };
   approvals?: ApprovalRow[];
   taskId?: string;
@@ -68,6 +92,8 @@ export function PlanView({
   demandRequested?: boolean;
 }) {
   const done = plan.steps.filter((s) => s.status === "done").length;
+  // A new round's plan hasn't sent anything yet: keep the earlier replies in view.
+  const earlier = quoteRequests.length > 0 && !plan.steps.some((s) => s.kind === "send_requests" && s.status === "done");
   return (
     <section aria-labelledby="plan-title" className="rounded-[1.25rem] bg-surface p-5 ring-1 ring-line sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -78,6 +104,13 @@ export function PlanView({
           {done} of {plan.steps.length} steps done{plan.version > 1 ? ` · version ${plan.version}` : ""}
         </p>
       </div>
+      {earlier ? (
+        <div className="mt-4 rounded-xl bg-paper p-4 ring-1 ring-line" data-testid="earlier-replies">
+          <p className="text-sm font-medium text-ink">Replies to your earlier requests</p>
+          <RequestStatusList requests={quoteRequests} />
+          <QuoteComparison requests={quoteRequests} quotations={quotations} />
+        </div>
+      ) : null}
       <ol className="mt-4 space-y-0">
         {plan.steps.map((step, i) => {
           // Latest approval request for this step, if any.
@@ -132,7 +165,36 @@ export function PlanView({
                   </>
                 ) : null}
                 {step.kind === "compare_options" && isDone ? <ComparisonResult result={step.result} live={live} /> : null}
-                {step.kind === "approve" && !approval && !isDone ? (
+                {step.kind === "send_requests" && isDone ? <RequestStatusList requests={quoteRequests} /> : null}
+                {step.kind === "collect_quotes" && (step.status === "in_progress" || isDone) ? (
+                  <>
+                    <QuoteComparison requests={quoteRequests} quotations={quotations} />
+                    {askMore && taskId ? <AskMoreProviders taskId={taskId} remaining={askMore.remaining} /> : null}
+                  </>
+                ) : null}
+                {step.kind === "approve" &&
+                (!approval || approval.status === "declined" || approval.status === "expired") &&
+                !isDone &&
+                step.action_kind === "send_quotation_request" &&
+                shortlist &&
+                taskId ? (
+                  shortlist.candidates.length > 0 ? (
+                    <ShortlistForm
+                      taskId={taskId}
+                      candidates={shortlist.candidates}
+                      hasBudget={shortlist.hasBudget}
+                      max={shortlist.max}
+                      alreadyAsked={shortlist.alreadyAsked}
+                    />
+                  ) : shortlist.alreadyAsked > 0 ? (
+                    <p className="mt-1 text-xs text-ink-subtle" data-testid="no-new-providers">
+                      SwaDe found no providers you haven&apos;t already asked. More providers may join over time: use &ldquo;Search
+                      again&rdquo; above to check.
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-xs text-ink-subtle">Once SwaDe finds providers, you can pick which ones to ask.</p>
+                  )
+                ) : step.kind === "approve" && !approval && !isDone ? (
                   <p className="mt-1 text-xs text-ink-subtle">
                     SwaDe will ask for your approval here once there&apos;s something concrete to approve, such as a provider and a price.
                   </p>
@@ -144,6 +206,7 @@ export function PlanView({
                     risk={approval.risk}
                     amountMinor={approval.amount_minor}
                     expiresAt={approval.expires_at}
+                    details={approval.details}
                   />
                 ) : null}
                 {brief ? (

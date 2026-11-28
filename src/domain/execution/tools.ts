@@ -44,6 +44,20 @@ export interface ToolContext {
   point?: LatLng | null;
   nearby?: NearbyEntry[];
   maxRadiusKm?: number;
+  /** The approval's immutable scope (for tools gated by an approval). */
+  approvalDetails?: Record<string, unknown> | null;
+}
+
+/**
+ * The approved dispatch: exactly the providers and brief the user approved.
+ * The executor persists the requests (src/server/quotes/dispatch.ts); the
+ * database refuses any request not covered by the approval.
+ */
+function dispatchFromApproval(ctx: ToolContext): Record<string, unknown> {
+  const d = ctx.approvalDetails ?? {};
+  const providers = Array.isArray(d.providers) ? d.providers : [];
+  if (providers.length === 0 || typeof d.brief !== "string") throw new Error("approval has no providers or brief");
+  return { providers, brief: d.brief };
 }
 
 /** Proximity search: widen until enough options, rank on several signals, report honest gaps. */
@@ -164,6 +178,8 @@ export interface ToolDefinition {
   scope: "internal" | "external";
   /** The executor must load the listed directory for the task's category. */
   needsDirectory?: boolean;
+  /** A side effect the executor performs with the tool's output (server-side). */
+  effect?: "dispatch_quote_requests";
   run?: (ctx: ToolContext) => Record<string, unknown>;
 }
 
@@ -216,7 +232,18 @@ export const TOOLS: readonly ToolDefinition[] = [
     run: compareOptions,
   },
   // External tools: declared, not implemented. They refuse to run.
-  { id: "send_quotation_requests", name: "Send quotation requests", stepKind: "send_requests", action: "send_quotation_request", implemented: false, scope: "external" },
+  // Phase 8: contacts providers, so it needs the user's approval (never auto-run).
+  {
+    id: "send_quotation_requests",
+    name: "Send quotation requests",
+    stepKind: "send_requests",
+    action: "send_quotation_request",
+    implemented: true,
+    scope: "external",
+    effect: "dispatch_quote_requests",
+    run: dispatchFromApproval,
+  },
+  // Not run by the engine: replies come from providers (or are recorded by staff).
   { id: "collect_quotes", name: "Collect quotes", stepKind: "collect_quotes", action: null, implemented: false, scope: "external" },
   { id: "book_provider", name: "Book provider", stepKind: "book", action: "confirm_paid_booking", implemented: false, scope: "external" },
   { id: "arrange_errand", name: "Arrange pickup", stepKind: "arrange", action: "purchase_commitment", implemented: false, scope: "external" },

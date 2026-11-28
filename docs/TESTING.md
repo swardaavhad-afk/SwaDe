@@ -130,3 +130,31 @@ Note: on Windows, run vitest from PowerShell (or a shell whose cwd uses the `C:`
 - Five test-script bugs (see CHANGELOG).
 
 Leftovers of interrupted runs: `node --env-file=.env.local scripts/cleanup-test-data.mjs` (dry run) / `--delete`.
+
+## Results: Phase 8 quotations (code complete, 2026-11-28)
+| Check | Result |
+| --- | --- |
+| `npm run check` | ✅ 240 unit tests (17 files). New `quotes.test.ts` (13: shortlist, rupees, quote validation, staff source note, IST validity, honest statuses, expiry, summary, comparison sorting/labels); dispatch tool tests |
+| `next build` | ✅ |
+| `npm run test:rls` | ✅ 94/94 existing; Phase 8 block **skips** until the migration: approval required / must name the provider, inbox never queued, users can't write, customer + addressed provider read, provider can't see the customer id, staff notes hidden, brief immutable, fixed price needs amount, staff source note required, quotes immutable, forward-only status, expired requests unanswerable, close cancels open requests, anon none |
+| `npm run test:e2e-providers` / `test:e2e-workspace` | ✅ at 390px (workspace waits raised to 60 s for planning, see X.12) |
+| `npm run test:e2e-quotes` | ⏳ written, needs the migration: shortlist → approval scope (nothing sent before approval) → approve → inbox + assisted rows, audit row, `WAITING_FOR_PROVIDER` → provider inbox without customer identity → quote validation → customer sees quote + "waiting on 1" → staff contacted + quote with source note → two quotes sorted, sources labelled, no phone/note leak, collect step done → no second answer → customers can't use inbox/dispatch |
+
+## Results: Phase 8 verification + ask more providers (2026-11-28)
+All runs used a fresh production build (`next build` + `next start -p 3100`) against Supabase project `hhlsidbenfiqmhekmzgb`, with all 10 migrations applied.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | ✅ typecheck, lint, **248** unit tests (17 files). New: `askMoreStatus` (none sent / still open / after declines, quotes, timeouts / cap), `latestDue`, summary wording only when possible, customer-only `→ PLANNED` guard, SQL parity for the 15-provider cap |
+| `next build` | ✅ |
+| `npm run test:rls` | ✅ **121/121** (117 before `20261129150000`; +4: no provider asked twice for one task, a task can return to its plan after requests went out, 15 allowed, 16th refused) |
+| `npm run test:e2e-quotes` | ✅ **11/11 at 390px and 1280px**, including round two: after every reply, "Ask more providers" → `PLANNED`, plan version +1, user-actor event, earlier quotes still shown, already-asked providers not offered → a new approval naming only the new provider (nothing sent before approval) → third request queued with its own approval → `WAITING_FOR_PROVIDER`, no "ask more" while a reply is pending |
+| `npm run test:e2e-providers` | ✅ 23/23 at 390px and 1280px |
+| `npm run test:e2e-workspace` | ✅ at 390px and 1280px |
+
+### Flakiness observed (environment, not code)
+- Several runs failed partway with `fetch failed` / empty Supabase error codes and pages that never finished loading. The cause was an intermittent network outage between this machine and Supabase (cleanup calls failed too). Re-runs passed once connectivity returned. Failed runs left labelled fixtures, which were removed with `scripts/cleanup-test-data.mjs` (0 left at the end).
+- Timing-sensitive steps: task creation + planning measured at **~37 s** (12 s to `PLANNED`, then sequential auto steps; backlog X.12), and "Search again" at ~17 s against a 30 s wait. The task-creation wait was raised from 45 s to 90 s; no assertion changed. X.12 remains the real fix.
+
+### Windows: run Vitest from `C:\`, not `c:\`
+With a lowercase drive letter as the working directory (as some VS Code terminals and Git Bash produce), every test file fails at `describe` with `TypeError: Cannot read properties of undefined (reading 'config')`, because Node loads two copies of Vitest. Run `npm run check` from a `C:\...` path (PowerShell `Set-Location 'C:\Users\...'`). Code and tests are unaffected.

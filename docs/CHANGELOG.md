@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-11-28: Phase 8 verified live + ask more providers (8.8)
+### Added
+- **Ask more providers** (backlog 8.8): once every request in a round has been answered, declined or timed out, the customer can start another round. New plan version (same requirements) → fresh audited search → shortlist without the providers already asked → a new approval naming only the new providers → dispatch. Earlier requests and quotes stay visible. `src/server/quotes/rounds.ts`, `src/components/quotes/ask-more.tsx`.
+- Migration `20261129150000_quote_rounds.sql`: transitions `WAITING_FOR_PROVIDER → PLANNED` and `OPTIONS_READY → PLANNED`; trigger `quote_requests_cap()` (≤ 15 providers per task, advisory lock per task). Applied; `test:rls` 121/121.
+- `MAX_PROVIDERS_PER_TASK`, `askMoreStatus()`, `latestDue()` with unit tests; state-machine guard (only the customer may return a task to its plan after requests went out); SQL parity test for the cap.
+- Live checks: 4 in `test:rls` and 2 journey steps in `test:e2e-quotes` (skip with a message on databases without the migration). All pass: RLS 121/121, quotes 11/11, providers 23/23, workspace, at 390 and 1280px.
+- `docs/SWADE_ENGINEERING_BASELINE.md`: the founder directive mapped section by section to the code, with status labels, risks and the next sequence.
+- Voice epic: requirements re-confirmed (mute, voice notifications, no covert recording, works without the web app) and a readiness reassessment at the end of Phase 8 (not ready).
+### Changed
+- `ensurePlan` plan-version creation extracted to `insertPlanVersion()` (shared with new rounds; behaviour unchanged).
+- The shortlist refuses providers already asked for the task, and anything over the per-task cap, on the server as well as in the UI.
+- e2e scripts: the task-creation wait is 90 s (measured 37 s on 2026-11-28; X.12). No assertion changed.
+### Fixed
+- The collection summary said "You can ask SwaDe to find more providers" with no control behind it. It now offers "ask more providers" only when that's actually possible.
+- "Replies are due by" used the first request's deadline. It now shows the latest deadline among open requests, or nothing when none are open.
+### Verified
+- `20261129130000_cancel_requests_on_close_fix.sql` is applied (its live check passes).
+### Cleaned up
+- Leftover test fixtures from an interrupted e2e run (two were listed and could have appeared in customer searches) and older unlisted leftovers: 8 "(test data)" providers and 5 test accounts, removed with `scripts/cleanup-test-data.mjs`.
+
+## 2026-11-28: Phase 8 quotations (code complete, migration not applied)
+### Added
+- Migration `20261129120000_quotations.sql`: `quote_requests`, `quotations`, `my_provider_ids()`, guard triggers (approval coverage, forward-only status, expiry, immutability), cancel-on-close, RLS + column grants.
+- `src/domain/quotes/` (validation, rupees → paise, honest statuses, computed 48 h expiry, normalised comparison) with tests.
+- Shortlist → approval with immutable scope (first real approval path); approval card shows recipients, exact brief and what isn't shared; budget shared only on opt-in.
+- `send_quotation_requests` tool implemented (external, approval-gated) with executor effect `dispatch_quote_requests`; refused before claiming if the approval has no scope.
+- Provider inbox `/providers/inbox` (quote / decline), staff dispatch queue `/ops/dispatch` (contacted, record quote/decline with source note), customer request statuses and quote comparison.
+- Plan template `find_and_book_v2` (pick providers → send → compare replies before booking). Capabilities `send_requests` and `collect_quotes` available.
+- `scripts/e2e-quotes.mjs` (`npm run test:e2e-quotes`), Phase 8 checks in `test:rls`.
+### Changed
+- `buildQuotationBrief` takes `includeBudget`. Workspace e2e: planning waits 60 s (see X.12), and the "approved but can't run" check now uses an approval without scope.
+### Fixed (found by the first live runs, migration `20261129130000`)
+- Closing a task didn't cancel its open quote requests: a column-specific trigger (`after update of closed_at`) never fires when the column is set by another trigger.
+- Quotes blocked deleting the account that recorded them, or the provider record (set-null FKs vs immutability).
+- Requests' approval FK used `restrict`, which can break account-deletion cascades.
+- Leftover listed test providers from the failed run were unlisted immediately so customers couldn't see them.
+### Known
+- "Save and plan" latency measured at 20–33 s (pre-existing; backlog X.12).
+
 ## 2026-11-28: Phase 7 verified live
 ### Fixed (found by the live runs)
 - **Wrong service after a validation error:** React resets a form after its action; the controlled Service select fell back to its first option (Plumbing) in the DOM while state kept the real choice, so the corrected save silently changed an AC task to Plumbing. The select is re-synced after every action result.

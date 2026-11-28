@@ -25,6 +25,19 @@ All `next` values pass through `safeNextPath()` (same-site paths only). Email li
 
 Reads (`listMyTasks`, `getMyTask`) use the RLS client. Unknown, malformed or foreign ids → `notFound()`.
 
+## Quotations (Phase 8)
+| Entry point | Type | Input (zod) | Result |
+| --- | --- | --- | --- |
+| `shortlistAction` | Server action (customer) | `taskId`, `providerIds` 1–5 uuids (must be in the plan's search results), `includeBudget` | Creates the approval request (scope: providers + brief). Task must be `PLANNED`. Refuses providers already asked for this task and anything over 15 per task |
+| `askMoreProvidersAction` | Server action (customer) | `taskId` | Starts another round: only when no request is open and fewer than 15 providers were asked. `WAITING_FOR_PROVIDER`/`OPTIONS_READY → PLANNED` (customer only, compare-and-set), new plan version, fresh audited search. Sends nothing |
+| `providerQuoteAction` | Server action (provider owning the request) | `requestId`, `quoteInputSchema` (price type, amount ₹1–1 crore unless after-inspection, visit charge, scope 3–1000, materials, timing, exclusions, warranty, valid 1–90 days, notes) | `done` or field errors. Refused after expiry or if already answered |
+| `providerDeclineAction` | Server action (provider) | `requestId`, optional reason ≤300 | `done` |
+| `markContactedAction` | Server action (staff) | `requestId`, note 5–500 | queued → sent |
+| `staffQuoteAction` / `staffDeclineAction` | Server action (staff) | as above + `sourceNote` (how the answer was obtained) | Recorded with `source = staff` |
+| `dispatchQuoteRequests` (internal) | Executor effect | approved scope | Inbox or assisted rows, one statement |
+
+Reads: customer via `getMyTask` (granted columns), provider via `loadInbox()` (RLS + `my_provider_ids()`), staff via `dispatchQueue()` (after `requireStaff`).
+
 ## Conventions (applies from Phase 2)
 - Mutations use **Server Actions** for UI flows and **Route Handlers** (`src/app/api/**/route.ts`) for webhooks and external callers.
 - Every entry point: (1) authenticate via the DAL, (2) authorise (ownership/role), (3) validate input with zod, (4) call a domain/service function, (5) return a typed result.

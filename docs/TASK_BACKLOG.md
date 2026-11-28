@@ -12,6 +12,23 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 4.v3 | Workspace e2e in AI mode + review 10+ real conversations for honesty and question quality | P0 | 4.v2 | Todo |
 | 4.v4 | Before real users: paid AI tier (Gemini paid or Anthropic) | P0 | launch | Todo |
 
+## Phase 8: Quotations (verified live 2026-11-28)
+| # | Task | Pri | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| 8.v1 | Founder applies `20261129120000_quotations.sql` + `20261129130000_cancel_requests_on_close_fix.sql` | P0 | founder | Done (confirmed by `test:rls` 117/117, 2026-11-28) |
+| 8.v3 | Founder applies `20261129150000_quote_rounds.sql` (ask more providers) | P0 | founder | Done (`test:rls` 121/121, 2026-11-28) |
+| 8.v2 | `test:rls` + `test:e2e-quotes` (390/1280) + regression e2e | P0 | 8.v1 | Done (RLS 121/121, quotes 11/11, providers 23/23, workspace ✅, all at 390 and 1280) |
+| 8.1 | Shortlist → approval with immutable scope (providers + exact brief, budget opt-in) | P0 | — | Done |
+| 8.2 | Dispatch via executor effect: provider inbox or assisted queue; DB approval coverage | P0 | — | Done (not applied) |
+| 8.3 | Provider inbox `/providers/inbox`: quote / decline | P0 | — | Done |
+| 8.4 | Staff dispatch queue `/ops/dispatch`: contacted, record quote/decline with source | P0 | — | Done |
+| 8.5 | Normalised quote comparison, honest statuses, 48 h expiry (computed) | P0 | — | Done |
+| 8.6 | Choose a quote → booking approval | P0 | Phase 9 | Todo |
+| 8.7 | Notify providers / customers of new requests and quotes | P1 | Phase 13 | Todo |
+| 8.8 | "Ask more providers" after declines / no response (new shortlist round) | P1 | 8.v3 | Done (verified live) |
+| 8.10 | Scheduled sweep: mark timed-out requests and move the task on (today expiry is computed on read) | P2 | Phase 13 | Todo |
+| 8.9 | Quote revisions (provider updates a quote before the customer decides) | P3 | — | Todo |
+
 ## Phase 7: Discovery (verified)
 | # | Task | Pri | Depends on | Status |
 | --- | --- | --- | --- | --- |
@@ -113,6 +130,7 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 2.12 | Google sign-in (only if founder configures OAuth) | P3 | founder | Todo |
 
 ## Carry-over / cross-cutting
+- **X.12 (P1) Planning latency:** "Save and plan" takes ~20–33 s. Batch the executor's loads (one RPC per step or one per plan), cache the catalog per request, run independent auto steps without re-loading the plan each time, and stream the page. Measure before/after.
 | Task | Pri | Phase |
 | --- | --- | --- |
 | Offline service worker for PWA (cache shell, offline page) | P2 | 3 |

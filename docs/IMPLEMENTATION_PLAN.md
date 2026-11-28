@@ -12,8 +12,8 @@ Status: ✅ done · 🧪 built, awaiting live verification · 🔜 next · ⏳ l
 | 4 | AI conversation engine | 🧪 verified except a live AI reply (Gemini project eligibility) | Provider abstraction, intent + structured extraction, clarification, usage logging, model routing |
 | 5 | Task engine | ✅ | `tasks`, `task_events`, `task_plans`, `task_steps`. Transitions only via the state machine, timeline UI |
 | 6 | Execution engine | ✅ | Tool registry, schema validation, approval system, execution log, modes (direct/assisted/guided/unsupported) |
-| 7 | Discovery | 🧪 code complete (multi-category pilot, Amrutdham, Nashik), migration `20261128230000_provider_directory.sql` not yet applied | Provider schema, search with source attribution, comparison, one category in one area |
-| 8 | Quotations | ⏳ | Request brief, matching, sending with consent, recording responses, normalised comparison |
+| 7 | Discovery | ✅ verified live (multi-category pilot, Amrutdham, Nashik, live nearby discovery) | Provider schema, search with source attribution, comparison, one category in one area |
+| 8 | Quotations | ✅ verified live 2026-11-28 (incl. "ask more providers") | Request brief, matching, sending with consent, recording responses, normalised comparison |
 | 9 | Booking | ⏳ | Booking lifecycle with provider confirmation, modification and cancellation (with approval) |
 | 10 | Human operations | ⏳ | Ops queue, assignment, notes, escalation, audited operator actions, role checks |
 | 11 | Provider portal | ⏳ | Provider onboarding, profile, services, availability, quotes, bookings |
@@ -54,7 +54,7 @@ The web/PWA is the initial product. Native Android is a future expansion driven 
 - Entry: staff onboarding and self-registration, validated against the live catalog. Admin catalog and areas management at `/ops/catalog`.
 - Category-independent search and comparison (audited), honest gaps, demand capture and the staff demand view (provider acquisition).
 
-## Phase 8 detail (next)
+## Phase 8 detail (built; choosing a quote moves to Phase 9)
 1. The user selects providers from the comparison (shortlist) → approval request "Send your brief to N providers" (`send_quotation_request`, medium risk) now that a real path exists.
 2. Sending channel: **assisted** (a SwaDe team member contacts the providers and records it). Needs an ops queue (Phase 10-lite: `ops_tasks`, assignment, notes) or an approved WhatsApp/SMS integration. Pick assisted first (no paid API).
 3. `quotations` + `quotation_items`: recorded by staff or submitted by providers, normalised for comparison (cost, scope, materials, timing, exclusions, warranty, validity).

@@ -35,3 +35,12 @@ describe("SQL ↔ TypeScript task state parity", () => {
     expect([...pairs].sort()).toEqual([...expected].sort());
   });
 });
+
+describe("SQL ↔ TypeScript quote limits", () => {
+  it("quote_requests_cap() uses MAX_PROVIDERS_PER_TASK", async () => {
+    const { MAX_PROVIDERS_PER_TASK } = await import("@/domain/quotes/quotes");
+    const fn = /function public\.quote_requests_cap\(\)[\s\S]*?if n >= (\d+) then/.exec(sql);
+    expect(fn).not.toBeNull();
+    expect(Number(fn![1])).toBe(MAX_PROVIDERS_PER_TASK);
+  });
+});

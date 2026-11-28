@@ -14,7 +14,8 @@
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
     "test:e2e-auth": "node --env-file=.env.local scripts/e2e-auth.mjs",
     "test:e2e-workspace": "node --env-file=.env.local scripts/e2e-workspace.mjs",
-    "test:e2e-providers": "node --env-file=.env.local scripts/e2e-providers.mjs"
+    "test:e2e-providers": "node --env-file=.env.local scripts/e2e-providers.mjs",
+    "test:e2e-quotes": "node --env-file=.env.local scripts/e2e-quotes.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
