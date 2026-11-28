@@ -6,6 +6,11 @@ import { isAutoRunnable, toolFor } from "@/domain/execution/tools";
 import type { StepKind } from "@/domain/plans/capabilities";
 import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { describeDetails, type CategoryDetails } from "@/domain/catalog/request-fields";
+import { getCategory } from "@/server/catalog/service";
+import { loadDirectory } from "@/server/providers/directory";
+import { loadNearby } from "@/server/geo/nearby";
+import { DEFAULT_MAX_RADIUS_KM } from "@/domain/geo/nearby";
 import { systemWriter } from "@/server/system/admin-client";
 
 /**
@@ -62,8 +67,8 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const [{ data: plan }, { data: task }, { data: siblings }, { data: approvals }, { count: recentRuns }] = await Promise.all([
     supabase.from("task_plans").select("status").eq("id", step.plan_id).maybeSingle(),
-    supabase.from("tasks").select("id, state, category, requirements").eq("id", step.task_id).maybeSingle(),
-    supabase.from("task_steps").select("position, status").eq("plan_id", step.plan_id),
+    supabase.from("tasks").select("id, state, category, requirements, category_details, service_lat, service_lng, search_radius_km").eq("id", step.task_id).maybeSingle(),
+    supabase.from("task_steps").select("position, status, kind, result").eq("plan_id", step.plan_id),
     supabase
       .from("task_approvals")
       .select("id, user_id, task_id, action, amount_minor, status, expires_at")
@@ -133,7 +138,32 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
   const started = Date.now();
   try {
     if (!req.success) throw new Error("requirements missing");
-    const result = tool!.run!({ category: task.category, requirements: req.data });
+    // Results of finished steps in this plan (e.g. search results for comparison).
+    const previous: Partial<Record<StepKind, Record<string, unknown>>> = {};
+    for (const s of siblings ?? []) {
+      if (s.status === "done" && s.result && typeof s.result === "object" && !Array.isArray(s.result)) {
+        previous[s.kind as StepKind] = s.result as Record<string, unknown>;
+      }
+    }
+    const point =
+      task.service_lat !== null && task.service_lng !== null ? { lat: Number(task.service_lat), lng: Number(task.service_lng) } : null;
+    const maxRadiusKm = task.search_radius_km !== null ? Number(task.search_radius_km) : DEFAULT_MAX_RADIUS_KM;
+    const nearby = tool!.needsDirectory && point && task.category ? await loadNearby(task.category, point, maxRadiusKm) : undefined;
+    const dir = tool!.needsDirectory && !point ? await loadDirectory(task.category) : null;
+    const cat = await getCategory(task.category);
+    const result = tool!.run!({
+      category: task.category,
+      categoryLabel: cat?.label ?? null,
+      categoryActive: cat?.active ?? false,
+      detailLines: cat ? describeDetails(cat.fields, task.category_details as CategoryDetails | null) : [],
+      requirements: req.data,
+      directory: dir?.entries,
+      areas: dir?.areas,
+      point,
+      nearby,
+      maxRadiusKm,
+      previous,
+    });
     const { error } = await admin
       .from("task_steps")
       .update({ status: "done", result: result as Json })

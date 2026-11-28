@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { LocationPicker, type AreaOption } from "@/components/geo/location-picker";
 import { CancelTask } from "@/components/workspace/cancel-task";
 import { ClearDraftOnMount } from "@/components/workspace/clear-draft";
 import { LocalTime } from "@/components/workspace/local-time";
@@ -16,6 +17,10 @@ import { isPlannable } from "@/domain/plans/templates";
 import { checkTransition } from "@/domain/tasks/state-machine";
 import { TASK_STATE_LABELS, TERMINAL_STATES } from "@/domain/tasks/states";
 import { isAiAvailable } from "@/server/ai/registry";
+import { listAreas, listCategories } from "@/server/catalog/service";
+import { loadLiveAvailability } from "@/server/geo/nearby";
+import { DEFAULT_MAX_RADIUS_KM } from "@/domain/geo/nearby";
+import type { CategoryDetails } from "@/domain/catalog/request-fields";
 import { getMyTask, type EventRow, type TaskDetail } from "@/server/tasks/queries";
 
 export const metadata: Metadata = { title: "Task", robots: { index: false } };
@@ -42,9 +47,7 @@ async function Task({ params }: { params: PageProps<"/app/tasks/[id]">["params"]
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="border-b border-line px-4 py-4 sm:px-8">
           <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="min-w-0 flex-1 basis-full text-lg font-semibold tracking-[-0.01em] text-ink sm:basis-auto">
-              {task.title}
-            </h1>
+            <h1 className="min-w-0 flex-1 basis-full text-lg font-semibold tracking-[-0.01em] text-ink sm:basis-auto">{task.title}</h1>
             <StateBadge state={task.state} />
           </div>
         </header>
@@ -108,7 +111,10 @@ const FIELD_KEY: Record<RequiredField, RequirementKey> = {
 };
 
 /** Which form fields a task type uses: its required fields, plus optional budget (and quote count for quotations). */
-function formFieldsFor(intent: Intent): { fields: RequirementKey[]; required: RequirementKey[] } {
+function formFieldsFor(intent: Intent): {
+  fields: RequirementKey[];
+  required: RequirementKey[];
+} {
   const required = INTENT_REQUIREMENTS[intent].map((f) => FIELD_KEY[f]);
   const fields = [...required];
   if (!fields.includes("budget_inr")) fields.push("budget_inr");
@@ -117,10 +123,40 @@ function formFieldsFor(intent: Intent): { fields: RequirementKey[]; required: Re
 }
 
 /** Plan, or the short form for missing details, above the conversation. */
-function WorkArea({ detail, closed }: { detail: TaskDetail; closed: boolean }) {
+async function WorkArea({ detail, closed }: { detail: TaskDetail; closed: boolean }) {
   const { task, plan } = detail;
   const intent = INTENTS.includes(task.intent as Intent) ? (task.intent as Intent) : null;
   if (!isPlannable(intent)) return plan ? <PlanView plan={plan} approvals={detail.approvals} /> : null;
+  // Services offered in the pilot, plus the task's current one even if it isn't offered.
+  const catalog = await listCategories();
+  const services = catalog.filter((c) => c.active || c.id === task.category).map((c) => ({ id: c.id, label: c.label, fields: c.fields }));
+  const serviceProps = {
+    services,
+    service: task.category,
+    details: (task.category_details ?? {}) as CategoryDetails,
+  };
+
+  // Service location (device / map pin / area), editable while the task is open.
+  const LOCATION_EDITABLE = new Set(["CREATED", "UNDERSTANDING", "NEEDS_INFORMATION", "PLANNED"]);
+  const areaRows = await listAreas();
+  const areaOptions: AreaOption[] = areaRows
+    .filter((a) => a.active && a.center_lat !== null && a.center_lng !== null)
+    .map((a) => ({
+      slug: a.slug,
+      label: `${a.locality}, ${a.city}`,
+      center: { lat: Number(a.center_lat), lng: Number(a.center_lng) },
+    }));
+  const location =
+    !closed && LOCATION_EDITABLE.has(task.state) ? (
+      <LocationPicker
+        taskId={task.id}
+        current={
+          task.service_lat !== null && task.service_lng !== null ? { lat: Number(task.service_lat), lng: Number(task.service_lng) } : null
+        }
+        source={task.location_source}
+        areas={areaOptions}
+      />
+    ) : null;
 
   const req = extractedRequirementsSchema.safeParse(task.requirements);
   const values = req.success ? req.data : {};
@@ -129,30 +165,64 @@ function WorkArea({ detail, closed }: { detail: TaskDetail; closed: boolean }) {
 
   if (!closed && !task.requirements_complete && !plan) {
     return (
-      <section aria-labelledby="details-title" className="rounded-[1.25rem] bg-surface p-5 ring-1 ring-line sm:p-6">
-        <h2 id="details-title" className="text-base font-semibold text-ink">
-          Add the missing details
-        </h2>
-        <p className="mt-1 text-sm text-ink-muted">
-          SwaDe needs {missing.map((f) => FIELD_LABELS[f].toLowerCase()).join("; ")} to plan this task.
-        </p>
-        <div className="mt-4">
-          <RequirementsForm taskId={task.id} fields={fields} required={required} values={values} submitLabel="Save and plan" />
-        </div>
-      </section>
+      <div className="space-y-3">
+        {location}
+        <section aria-labelledby="details-title" className="rounded-[1.25rem] bg-surface p-5 ring-1 ring-line sm:p-6">
+          <h2 id="details-title" className="text-base font-semibold text-ink">
+            Add the missing details
+          </h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            SwaDe needs {missing.map((f) => FIELD_LABELS[f].toLowerCase()).join("; ")} to plan this task.
+          </p>
+          <div className="mt-4">
+            <RequirementsForm
+              taskId={task.id}
+              fields={fields}
+              required={required}
+              values={values}
+              submitLabel="Save and plan"
+              {...serviceProps}
+            />
+          </div>
+        </section>
+      </div>
     );
   }
 
   if (!plan) return null;
+  // Stored search results are snapshots: read providers' current availability now.
+  const live =
+    task.category && task.service_lat !== null && task.service_lng !== null
+      ? await loadLiveAvailability(
+          task.category,
+          { lat: Number(task.service_lat), lng: Number(task.service_lng) },
+          task.search_radius_km !== null ? Number(task.search_radius_km) : DEFAULT_MAX_RADIUS_KM,
+        )
+      : null;
   return (
     <div className="space-y-3">
-      <PlanView plan={plan} approvals={detail.approvals} />
+      {location}
+      <PlanView
+        plan={plan}
+        approvals={detail.approvals}
+        taskId={task.id}
+        canSearchAgain={task.state === "PLANNED"}
+        demandRequested={detail.demandRequested}
+        live={live}
+      />
       {!closed && task.state === "PLANNED" ? (
         <details className="rounded-[1.25rem] bg-surface ring-1 ring-line">
           <summary className="cursor-pointer px-5 py-3 text-sm font-medium text-accent">Edit details</summary>
           <div className="px-5 pb-5">
             <p className="mb-4 text-sm text-ink-muted">Changing details updates the plan.</p>
-            <RequirementsForm taskId={task.id} fields={fields} required={required} values={values} submitLabel="Save changes" />
+            <RequirementsForm
+              taskId={task.id}
+              fields={fields}
+              required={required}
+              values={values}
+              submitLabel="Save changes"
+              {...serviceProps}
+            />
           </div>
         </details>
       ) : null}
@@ -169,6 +239,8 @@ const EVENT_LABELS: Record<string, string> = {
   approval_granted: "Approved by you",
   approval_declined: "Declined by you",
   approval_expired: "Approval request expired",
+  discovery_refreshed: "Searched the directory again",
+  providers_requested: "You asked SwaDe to find providers",
   task_cancelled: "Cancelled by you",
   assistant_turn: "Updated by SwaDe's assistant",
   classification_started: "Reviewed",
@@ -198,7 +270,9 @@ function TaskDetails({ detail, ai }: { detail: TaskDetail; ai: boolean }) {
     ? (Object.entries(req.data) as [keyof ExtractedRequirements, string | number | null][]).filter(([, v]) => v !== null)
     : [];
   const missing = req.success && validIntent ? missingFields(validIntent, req.data) : [];
-  const canCancel = checkTransition(task.state, "CANCELLED", { actor: "user" }).ok;
+  const canCancel = checkTransition(task.state, "CANCELLED", {
+    actor: "user",
+  }).ok;
   return (
     <div className="space-y-6 text-sm">
       <dl className="space-y-3">

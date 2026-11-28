@@ -12,7 +12,7 @@ Status: ✅ done · 🧪 built, awaiting live verification · 🔜 next · ⏳ l
 | 4 | AI conversation engine | 🧪 verified except a live AI reply (Gemini project eligibility) | Provider abstraction, intent + structured extraction, clarification, usage logging, model routing |
 | 5 | Task engine | ✅ | `tasks`, `task_events`, `task_plans`, `task_steps`. Transitions only via the state machine, timeline UI |
 | 6 | Execution engine | ✅ | Tool registry, schema validation, approval system, execution log, modes (direct/assisted/guided/unsupported) |
-| 7 | Discovery | 🔜 (needs launch-area decision) | Provider schema, search with source attribution, comparison, one category in one area |
+| 7 | Discovery | 🧪 code complete (multi-category pilot, Amrutdham, Nashik), migration `20261128230000_provider_directory.sql` not yet applied | Provider schema, search with source attribution, comparison, one category in one area |
 | 8 | Quotations | ⏳ | Request brief, matching, sending with consent, recording responses, normalised comparison |
 | 9 | Booking | ⏳ | Booking lifecycle with provider confirmation, modification and cancellation (with approval) |
 | 10 | Human operations | ⏳ | Ops queue, assignment, notes, escalation, audited operator actions, role checks |
@@ -48,11 +48,17 @@ The web/PWA is the initial product. Native Android is a future expansion driven 
 - Approvals service: requests only for actions SwaDe can actually perform. Approve/decline as an explicit user action (high risk also needs "I understand"). Approve → `APPROVED`, then the engine attempts the action. Decline/expiry → back to `PLANNED`. New transition `AWAITING_APPROVAL → PLANNED`.
 - Details can't be edited while an approval is pending or the task is under way.
 
-## Phase 7 detail (next)
-1. Lawful provider data: `providers`, `provider_services`, `provider_areas`, `provider_sources` (where each fact came from, when, verified or not). Entry paths: operator-entered (Phase 10 lite admin form) and provider self-onboarding (Phase 11 lite). No scraping.
-2. Search tool `search_providers` (implemented, internal DB): match by category + area/city, never fabricate. Results show source and verification status.
-3. Comparison view (`compare_options`) from real records only, with "unknown" shown honestly.
-4. Mark capabilities `find_providers` / `compare_options` available only once real records exist for at least one category in one launch area (founder decision needed: launch area).
+## Phase 7 (implemented, revised to multi-category)
+- Pilot area Amrutdham, Nashik. 12 active catalog categories plus specialities and category-specific request fields, all in the database.
+- Directory with consent-first records, provider-stated profile, private contact details, listing/verification statuses, events.
+- Entry: staff onboarding and self-registration, validated against the live catalog. Admin catalog and areas management at `/ops/catalog`.
+- Category-independent search and comparison (audited), honest gaps, demand capture and the staff demand view (provider acquisition).
+
+## Phase 8 detail (next)
+1. The user selects providers from the comparison (shortlist) → approval request "Send your brief to N providers" (`send_quotation_request`, medium risk) now that a real path exists.
+2. Sending channel: **assisted** (a SwaDe team member contacts the providers and records it). Needs an ops queue (Phase 10-lite: `ops_tasks`, assignment, notes) or an approved WhatsApp/SMS integration. Pick assisted first (no paid API).
+3. `quotations` + `quotation_items`: recorded by staff or submitted by providers, normalised for comparison (cost, scope, materials, timing, exclusions, warranty, validity).
+4. User chooses a quote → approval (`contractual_commitment`) → hand over to booking (Phase 9).
 
 ## Sequencing notes
 - Phase 7 needs a lawful provider data source. Plan: start with providers who onboard themselves (Phase 11 lite) plus operator-entered providers with recorded sources. A Places API is optional and paid, so it's evaluated later.

@@ -7,6 +7,7 @@ import {
   Hand,
   ListChecks,
   Lock,
+  MapPin,
   MessageSquareText,
   Route,
   Scale,
@@ -21,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Container, Eyebrow, SectionHeading } from "@/components/ui/container";
 import { EXAMPLE_TASKS, HERO_EXAMPLE } from "@/content/examples";
+import { SERVICE_CATEGORIES } from "@/domain/intents/catalog";
 import { FAQ } from "@/content/faq";
 
 export default function HomePage() {
@@ -379,40 +381,42 @@ function ExecutionModes() {
 
 /* ------------------------------------------------------------- Supported */
 
-const SUPPORTED = [
-  { area: "Home repairs", items: "Plumbing, electrical, carpentry" },
-  { area: "Appliances", items: "AC, washing machine, fridge, water purifier" },
-  { area: "Cleaning & pest control", items: "Home and deep cleaning, pest treatment" },
-  { area: "Painting & moving", items: "Quotations for painting, packers and movers" },
-  { area: "Pickup & delivery", items: "Local pickups, drops and handovers" },
-  { area: "Tutors", items: "Home and online tutors" },
-  { area: "Small events", items: "Home parties and get-togethers" },
-];
+// The pilot catalog (same ids/labels as the database seed; parity-tested).
+const PILOT_SERVICES = SERVICE_CATEGORIES.filter((c) => c.directory);
 
 function Supported() {
   return (
     <section id="supported" aria-labelledby="supported-title" className="scroll-mt-20">
       <Container className="py-20 sm:py-28">
         <div className="grid gap-12 lg:grid-cols-[1fr_1.3fr]">
-          <SectionHeading
-            id="supported-title"
-            eyebrow="Supported tasks"
-            title="Starting focused, done well."
-            lead="We're starting with everyday local services and adding more as each one works reliably. None of these are live yet."
-          />
-          <ul className="divide-y divide-line rounded-[var(--radius-card)] bg-surface ring-1 ring-line">
-            {SUPPORTED.map((s) => (
-              <li key={s.area} className="flex flex-col gap-2 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="font-semibold text-ink">{s.area}</p>
-                  <p className="text-sm text-ink-muted">{s.items}</p>
-                </div>
-                <Badge tone="amber" className="self-start sm:self-auto">
-                  Planned for early access
-                </Badge>
-              </li>
-            ))}
-          </ul>
+          <div>
+            <SectionHeading
+              id="supported-title"
+              eyebrow="Supported tasks"
+              title="Everyday home services, starting in Amrutdham."
+              lead="SwaDe's pilot covers Amrutdham, Nashik. Local providers are joining, so availability varies by service. If none are listed yet, SwaDe tells you plainly and you can ask it to find one."
+            />
+            <Badge tone="accent" className="mt-6">
+              <MapPin className="size-3" aria-hidden /> Pilot area: Amrutdham, Nashik
+            </Badge>
+          </div>
+          <div className="rounded-[var(--radius-card)] bg-surface p-5 ring-1 ring-line sm:p-6">
+            <ul className="grid gap-2 sm:grid-cols-2" aria-label="Pilot services">
+              {PILOT_SERVICES.map((c) => (
+                <li key={c.id} className="flex items-center gap-2 rounded-xl bg-paper px-3 py-2.5 text-sm text-ink ring-1 ring-line">
+                  <Check className="size-3.5 shrink-0 text-accent" aria-hidden />
+                  {c.label}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-xs leading-relaxed text-ink-subtle">
+              Today SwaDe can find and compare providers listed with it. Quotes and bookings arrive next. Run a service business here?{" "}
+              <Link href="/providers/join" className="text-accent underline underline-offset-2">
+                List it for free
+              </Link>
+              .
+            </p>
+          </div>
         </div>
       </Container>
     </section>

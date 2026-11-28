@@ -94,3 +94,39 @@ All three migrations are applied. Run against the live Supabase project and a pr
 | `npm run test:e2e-workspace` | ✅ **22/22 at 390px on a cold server**, 21/21 at 1280px: **sign-in with JavaScript disabled**, SwaDe's steps audited in `tool_runs`, approval explanation, decline → plan, high-risk confirm + approve → `APPROVED`, the engine refuses the unavailable action with `CAPABILITY_UNAVAILABLE` (audited), cleanup reports cascade failures |
 | `npm run test:e2e-auth` | ✅ 15/15 (390px) |
 | Server log | ✅ 0 "unstable value `Date.now()`" prerender errors (was ~20 per run) |
+
+## Results: Phase 7 multi-category (code complete, 2026-11-28)
+| Check | Result |
+| --- | --- |
+| `vitest run` | ✅ 15 files, 203 tests. New `catalog.test.ts` (7: **code ↔ SQL catalog parity**, 12 active pilot categories, seeded field configs valid, field validation and description). Provider tests (16: matching, comparison incl. provider-stated hours/years/languages/specialities, multi-category input, profile validation). Directory tools (6 incl. not-offered and no-category gaps). Brief with category detail lines |
+| `eslint`, `next build` | ✅ clean |
+| `npm run test:rls` | ⏳ Directory + catalog + demand checks written (listed-only, no contact columns, consent required, `verified` refused, unique phone, events server-only, 12 active categories, users can't change the catalog, FK to real categories, specialities only for listed providers, demand server-written / one per task / owner-matched / owner-readable). **Skip** until the migration is applied |
+| `npm run test:e2e-providers` | ⏳ Plumbing discovery, honest comparison, no contact leak, audit rows, uncovered area, `/ops` 404, staff source + consent, list, search again, self-registration pending; **multi-category:** electrician gap → "Ask SwaDe to find providers" → demand → staff demand view → staff onboard electrician with speciality and provider-stated hours → found; AC fields validated (units 50 rejected) and saved (v2 plan); admin adds an area. **Not run**: needs the migration |
+
+## Results: Phase 7 live nearby discovery (code complete, 2026-11-28)
+| Check | Result |
+| --- | --- |
+| `vitest run` (PowerShell) | ✅ 16 files, 224 tests. New: `nearby.test.ts` (rounding, radius steps, ranking not proximity-only, honest availability incl. expired, distance labels), proximity search mode (3), provider base location / radius / scheduling validation (4), maps integration status |
+| `eslint`, `tsc`, `next build` | ✅ clean |
+| `npm run test:rls` | ⏳ Proximity checks written: customers can't read provider base coordinates; both-or-neither coordinates; RPC returns listed only, rounded distance and ~1 km position, no contact columns, respects the provider's service radius; anon can't execute; availability needs who confirmed, ≤ 8 h, live shows as available now, expired never does, customers can't change it, unlisting clears it; task location owner-only, both-or-neither, deleted on close. **Skip** until the migration is applied |
+| `npm run test:e2e-providers` | ⏳ New steps: device location with granted permission (CDP geolocation override) → "About 1.1 km away", stored rounded to 3 decimals; Leaflet map with markers and no exact provider coordinates in the HTML; "Available now until …" after a provider confirmation, gone after expiry without re-searching; staff phone-confirmed availability + event; pest control none nearby → "Search wider (up to 50 km)" → 50 km → request option; denied permission → honest message → area fallback. **Not run**: needs the migration |
+
+Note: on Windows, run vitest from PowerShell (or a shell whose cwd uses the `C:` drive letter). From Git Bash (`/c/...`) vitest loads modules under two drive-letter spellings and every suite fails with "Cannot read properties of undefined (reading 'config')".
+
+## Results: Phase 7 verified live (2026-11-28, migration `20261128230000` applied)
+| Check | Result |
+| --- | --- |
+| `npm run check` | ✅ typecheck, lint, 227 unit tests (16 files) |
+| `next build` | ✅ |
+| `npm run test:rls` | ✅ 94/94 after `20261129100000` was applied (before it, the account-deletion check reproduced the bug) |
+| `npm run test:e2e-providers` | ✅ 23/23 at 390px and 23/23 at 1280px (incl. all nearby-discovery steps) |
+| `npm run test:e2e-workspace` | ✅ at 390px and 1280px (rule-based fallback mode: Gemini project still not eligible) |
+| `npm run test:e2e-auth` | ✅ |
+
+### Bugs found and fixed in this round
+- Service select reset to Plumbing after a validation error (React form reset vs controlled select) → wrong category saved.
+- Withdrawn "available now" still shown from the stored result → live overlay on page load.
+- Accounts that authored provider events couldn't be deleted → follow-up migration.
+- Five test-script bugs (see CHANGELOG).
+
+Leftovers of interrupted runs: `node --env-file=.env.local scripts/cleanup-test-data.mjs` (dry run) / `--delete`.

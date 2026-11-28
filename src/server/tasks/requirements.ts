@@ -26,6 +26,8 @@ export async function saveRequirements(params: {
   next: (known: ExtractedRequirements | null) => ExtractedRequirements;
   actor: "user" | "system";
   source: "form" | "quick_read";
+  /** Service chosen/corrected by the user, with its validated category-specific details. */
+  category?: { id: string; details: Record<string, string | number> };
 }): Promise<RequirementsResult> {
   const { userId, taskId, actor, source } = params;
   const supabase = await createSupabaseServerClient();
@@ -71,7 +73,11 @@ export async function saveRequirements(params: {
   const admin = systemWriter();
   const { error } = await admin
     .from("tasks")
-    .update({ requirements: requirements as unknown as Json, requirements_complete: complete })
+    .update({
+      requirements: requirements as unknown as Json,
+      requirements_complete: complete,
+      ...(params.category ? { category: params.category.id, category_details: params.category.details as Json } : {}),
+    })
     .eq("id", taskId)
     .eq("user_id", userId);
   if (error) {

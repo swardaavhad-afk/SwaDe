@@ -103,3 +103,35 @@
 ## D27: Forms must work before JavaScript loads
 - **Decision:** Auth forms get their query values from the server page as props (no `useSearchParams` in forms), so they render as working HTML. An e2e step signs in with JavaScript disabled.
 - **Why:** Many users in India are on slow or low-end phones. A form that only appears after scripts load looks broken, and a click before hydration did nothing.
+
+## D28: Pilot = Amrutdham, Nashik, multi-category (revised by the founder)
+- **Decision:** One locality, 12 everyday home-service categories. Areas and categories are database rows. Matching ranks locality matches above city-wide ones and labels city-level matches "not confirmed for your locality".
+- **Why:** Customers need many services. Categories are a catalog entry, not code. Thin coverage is handled honestly and turned into recruiting demand.
+- **Superseded:** the first cut that restricted the pilot to plumbing.
+
+## D29: Consent-first provider records; contact details never shown to customers in discovery
+- **Decision:** Every record needs a source, a note and a consent time. Customers see name, services, areas, provider-stated charges and source, never phone or email. Sharing contact details or contacting providers will be an approved action (Phase 8+).
+- **Why:** Lawful acquisition, provider privacy, and keeping SwaDe in the loop so approvals and records stay meaningful.
+
+## D30: Discovery doesn't change task state yet
+- **Decision:** Search and comparison complete as plan steps. The task stays `PLANNED`. `DISCOVERY` / `OPTIONS_READY` states will be used when selecting a provider becomes an action (Phase 8–9).
+- **Why:** Avoid states that imply choices SwaDe can't act on yet.
+## D31: Catalog in the database, classifier keywords in code
+- **Decision:** Labels, active flags, specialities and category-specific request fields live in `service_categories` / `service_subcategories`. The browser-side rule-based classifier keeps keywords in `catalog.ts`. A parity test enforces matching ids and labels.
+- **Why:** Configurable without per-category code. The classifier must run without a database round trip. Users can always pick any active category manually, so new categories work before keywords are added.
+
+## D32: Coverage gaps become recruiting demand, never filler results
+- **Decision:** When no providers are listed, customers see why (not offered / none listed / area not covered) and can "Ask SwaDe to find providers". That records demand that staff act on. No placeholder or suggested-but-unlisted providers are ever shown.
+- **Why:** Honest UX plus a real acquisition loop, which tells the team where to recruit first.
+
+## D33: Contact, quotes, availability, verification, feedback are designed now, built in their phases
+- **Why:** Each needs a real mechanism (approval-gated contact channel, provider responses, confirmed slots, document review, completed tasks). Shipping their tables or buttons earlier would be unused or misleading (Rule 4, Rule 5).
+
+## D34: Live nearby discovery, with honest availability
+- **Decision:** Customers can share their location (device, map pin or area) to find providers nearby. The search widens 3 → 6 → 12 → 25 km (50 km on request). Ranking combines availability, verification and distance (reliability and feedback count once real data exists). "Available now" is shown only while an explicit confirmation from the provider (directly, or to SwaDe staff) is live, max 8 hours. Otherwise: "Accepts scheduled requests (provider-stated)" or "Serves this area: availability not confirmed".
+- **Why:** Rapido-like immediacy without faking presence. Providers in the pilot don't run an app with live GPS, so presence is an opt-in, time-boxed confirmation rather than tracking. Exact provider locations stay private (rounded distance and ~1 km markers only).
+- **Not done (by design):** continuous provider GPS tracking, ETA estimates, auto-dispatch. Dispatch and quotes come in Phase 8.
+
+## D35: Free map stack
+- **Decision:** Leaflet + OpenStreetMap tiles, PostGIS in Supabase, no paid maps or geocoding API. Tile URL configurable for scale.
+- **Why:** Budget. The pilot's traffic fits OSM's usage policy, and switching tile providers is a config change.

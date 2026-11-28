@@ -44,8 +44,9 @@ export const CAPABILITIES: Record<StepKind, Capability> = {
   // SwaDe has something concrete to approve (the gated action must be able to run).
   approve: { mode: "direct", availability: "available", arrivesIn: null, action: null },
   // Need real providers / people: not available yet.
-  find_providers: { mode: "direct", availability: "not_available", arrivesIn: "Provider discovery (Phase 7)", action: "search" },
-  compare_options: { mode: "direct", availability: "not_available", arrivesIn: "Provider discovery (Phase 7)", action: "compare" },
+  // Phase 7: SwaDe searches its own directory of providers who agreed to be listed.
+  find_providers: { mode: "direct", availability: "available", arrivesIn: null, action: "search" },
+  compare_options: { mode: "direct", availability: "available", arrivesIn: null, action: "compare" },
   send_requests: { mode: "assisted", availability: "coming_soon", arrivesIn: "Quotations (Phase 8)", action: "send_quotation_request" },
   collect_quotes: { mode: "assisted", availability: "coming_soon", arrivesIn: "Quotations (Phase 8)", action: null },
   book: { mode: "assisted", availability: "coming_soon", arrivesIn: "Booking (Phase 9)", action: "confirm_paid_booking" },

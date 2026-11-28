@@ -25,8 +25,9 @@ export default function ContactPage() {
       <section>
         <h2>Service providers</h2>
         <p>
-          If you run a local service business and want to work with SwaDe, a provider portal is on our roadmap. Until it
-          opens, please use the contact details above.
+          SwaDe&apos;s pilot is in Amrutdham, Nashik, for everyday home services. If you run a local service business, you can{" "}
+          <a href="/providers/join">list your business</a> for free during the pilot. Customers see your business name,
+          services and areas, never your phone number.
         </p>
       </section>
     </ProsePage>

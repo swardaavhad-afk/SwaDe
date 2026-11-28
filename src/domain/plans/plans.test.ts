@@ -69,8 +69,10 @@ describe("plan templates", () => {
     });
   }
 
-  it("nothing that needs providers or people is available yet", () => {
-    for (const kind of ["find_providers", "compare_options", "send_requests", "collect_quotes", "book", "arrange", "track"] as const) {
+  it("searching SwaDe's own directory is available; nothing that contacts providers or people is", () => {
+    expect(CAPABILITIES.find_providers.availability).toBe("available");
+    expect(CAPABILITIES.compare_options.availability).toBe("available");
+    for (const kind of ["send_requests", "collect_quotes", "book", "arrange", "track"] as const) {
       expect(CAPABILITIES[kind].availability).not.toBe("available");
     }
     expect(STEP_KINDS.every((k) => CAPABILITIES[k])).toBe(true);
@@ -79,11 +81,13 @@ describe("plan templates", () => {
 
 describe("quotation brief", () => {
   it("contains only the user's details plus standard questions", () => {
-    const brief = buildQuotationBrief("painting", req);
+    const brief = buildQuotationBrief("Painting", req, ["Where: Interior", "Approximate area (sq ft): 1100"]);
     expect(brief).toContain("Quotation request: Painting");
     expect(brief).toContain("Location: Kothrud, Pune");
     expect(brief).toContain("Work needed: 2BHK walls only, about 1100 sq ft");
     expect(brief).toContain("Budget: up to ₹40,000");
+    expect(brief).toContain("Where: Interior");
+    expect(brief).toContain("Approximate area (sq ft): 1100");
     expect(brief).toContain("Warranty");
     expect(brief).not.toMatch(/provider name|rating|₹\d+ (per|for)/i);
   });

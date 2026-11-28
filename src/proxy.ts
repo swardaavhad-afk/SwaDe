@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * boundary: protected layouts re-check the user server-side (DAL) and RLS
  * protects the data.
  */
-const PROTECTED_PREFIXES = ["/app", "/onboarding"];
+const PROTECTED_PREFIXES = ["/app", "/onboarding", "/ops", "/providers/join"];
 
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

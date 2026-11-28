@@ -9,7 +9,10 @@ import type { ExtractedRequirements } from "@/domain/ai/turn-schema";
 import { fieldErrors } from "@/domain/auth/schemas";
 import { requirementsInputSchema } from "@/domain/plans/requirements-input";
 import { decideApproval } from "@/server/approvals/service";
+import { refreshDiscovery } from "@/server/plans/service";
 import { requireOnboardedUser } from "@/server/auth/dal";
+import { validateCategoryDetails } from "@/domain/catalog/request-fields";
+import { getCategory } from "@/server/catalog/service";
 import { fromForm, saveRequirements } from "./requirements";
 import { addUserMessage, cancelTask, createTask, LIMITS } from "./service";
 
@@ -106,12 +109,27 @@ export async function saveRequirementsAction(
   const parsed = requirementsInputSchema.safeParse(raw);
   if (!parsed.success) return { status: "error", fields: fieldErrors(parsed.error), values: raw };
 
+  // Optional service choice + category-specific fields, validated against the DB catalog.
+  let category: { id: string; details: Record<string, string | number> } | undefined;
+  const serviceId = field(formData, "service");
+  if (serviceId) {
+    const cat = await getCategory(serviceId);
+    if (!cat) return { status: "error", fields: { service: "Choose a service from the list." }, values: raw };
+    const detailInput = Object.fromEntries(
+      cat.fields.map((f) => [`detail_${f.key}`, field(formData, `detail_${f.key}`)]),
+    );
+    const details = validateCategoryDetails(cat.fields, detailInput);
+    if (!details.ok) return { status: "error", fields: details.errors, values: { ...raw, ...detailInput, service: serviceId } };
+    category = { id: cat.id, details: details.values };
+  }
+
   const result = await saveRequirements({
     userId: user.id,
     taskId,
     next: fromForm(parsed.data, submitted),
     actor: "user",
     source: "form",
+    category,
   });
   if (!result.ok) return { status: "error", message: result.message, values: raw };
   revalidatePath("/app", "layout");
@@ -140,4 +158,15 @@ export async function decideApprovalAction(_prev: ApprovalFormState, formData: F
   refresh();
   if (!result.ok) return { status: "error", message: result.message };
   return { status: "done" };
+}
+
+/** Search SwaDe's provider directory again for this task. */
+export async function refreshDiscoveryAction(_prev: ApprovalFormState, formData: FormData): Promise<ApprovalFormState> {
+  const { user } = await requireOnboardedUser("/app");
+  const taskId = field(formData, "taskId");
+  if (!uuid.safeParse(taskId).success) return { status: "error", message: "We couldn't find that task." };
+  const r = await refreshDiscovery(user.id, taskId);
+  revalidatePath("/app", "layout");
+  refresh();
+  return r.ok ? { status: "done" } : { status: "error", message: r.message ?? "Couldn't search again." };
 }

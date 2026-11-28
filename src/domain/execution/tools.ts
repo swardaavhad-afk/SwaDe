@@ -2,6 +2,17 @@ import type { ActionKind } from "@/domain/approvals/risk";
 import { buildQuotationBrief } from "@/domain/plans/brief";
 import { CAPABILITIES, type StepKind } from "@/domain/plans/capabilities";
 import type { ExtractedRequirements } from "@/domain/ai/turn-schema";
+import { buildComparison, coverageFor, rankProviders, type AreaRef, type DirectoryEntry, type ProviderMatch } from "@/domain/providers/matching";
+import { SOURCE_LABELS } from "@/domain/providers/schemas";
+import {
+  availabilityLabel,
+  chooseRadius,
+  DEFAULT_MAX_RADIUS_KM,
+  distanceLabel,
+  rankNearby,
+  type LatLng,
+  type NearbyEntry,
+} from "@/domain/geo/nearby";
 
 /**
  * Tool registry (spec § 14). One tool per step kind that can run.
@@ -17,6 +28,130 @@ import type { ExtractedRequirements } from "@/domain/ai/turn-schema";
 export interface ToolContext {
   category: string | null;
   requirements: ExtractedRequirements;
+  /** Listed providers for the task's category (provided by the executor for directory tools). */
+  directory?: DirectoryEntry[];
+  /** Active service areas (coverage messaging). */
+  areas?: AreaRef[];
+  /** Results of completed steps in the same plan, by step kind. */
+  previous?: Partial<Record<StepKind, Record<string, unknown>>>;
+  /** From the database catalog (service_categories). */
+  categoryLabel?: string | null;
+  /** Whether SwaDe is listing providers for this category in the pilot. */
+  categoryActive?: boolean;
+  /** "Label: value" lines for the task's category-specific details. */
+  detailLines?: string[];
+  /** Proximity mode: the task's (rounded) service location and nearby results up to maxRadiusKm. */
+  point?: LatLng | null;
+  nearby?: NearbyEntry[];
+  maxRadiusKm?: number;
+}
+
+/** Proximity search: widen until enough options, rank on several signals, report honest gaps. */
+function searchNearby(ctx: ToolContext, label: string): Record<string, unknown> {
+  const max = ctx.maxRadiusKm ?? DEFAULT_MAX_RADIUS_KM;
+  const all = ctx.nearby ?? [];
+  const radiusKm = chooseRadius(all, max);
+  const matches = rankNearby(all, radiusKm);
+  const now = matches.filter((m) => m.availability === "available_now").length;
+  let note: string;
+  let gap: "none" | "not_offered" | "none_nearby" = "none";
+  if (matches.length === 0 && ctx.categoryActive === false) {
+    gap = "not_offered";
+    note = `SwaDe isn't listing providers for ${label} in the pilot yet. You can ask SwaDe to look into it.`;
+  } else if (matches.length === 0) {
+    gap = "none_nearby";
+    note =
+      max < 50
+        ? `No ${label} providers listed with SwaDe within ${radiusKm} km of your location. You can search wider or ask SwaDe to find providers.`
+        : `No ${label} providers listed with SwaDe within ${radiusKm} km. You can ask SwaDe to find providers near you.`;
+  } else {
+    note = `Found ${matches.length} ${label} provider${matches.length === 1 ? "" : "s"} within ${radiusKm} km${now ? `, ${now} confirmed available now` : ""}. Ranked by availability, verification and distance.`;
+  }
+  return {
+    mode: "nearby",
+    searched: { category: ctx.category, radiusKm, maxRadiusKm: max },
+    point: ctx.point,
+    gap,
+    note,
+    canWiden: max < 50,
+    matches,
+  };
+}
+const pilotAreas = (areas: AreaRef[]) => areas.map((a) => `${a.locality}, ${a.city}`).join("; ") || "no areas yet";
+
+/** Search SwaDe's own provider directory (listed providers only). Never invents results. */
+function searchProviders(ctx: ToolContext): Record<string, unknown> {
+  const location = ctx.requirements.location ?? "";
+  const areas = ctx.areas ?? [];
+  const label = ctx.categoryLabel ?? "this service";
+  if (!ctx.category) {
+    return { matches: [], gap: "no_category", note: "SwaDe couldn't tell which service this is. Choose a service in the task details to search." };
+  }
+  if (ctx.point) return searchNearby(ctx, label);
+  const matches = rankProviders(location, ctx.directory ?? []);
+  const coverage = coverageFor(location, areas);
+  let note: string;
+  let gap: "none" | "not_offered" | "no_providers" | "area_not_covered" = "none";
+  if (matches.length === 0 && ctx.categoryActive === false) {
+    gap = "not_offered";
+    note = `SwaDe isn't listing providers for ${label} in the pilot yet. You can ask SwaDe to look into it.`;
+  } else if (matches.length > 0) {
+    note = `Found ${matches.length} provider${matches.length === 1 ? "" : "s"} listed with SwaDe for ${label} that serve${matches.length === 1 ? "s" : ""} your area.`;
+  } else if (coverage) {
+    gap = "no_providers";
+    note = `No providers are listed with SwaDe for ${label} in ${location} yet. The directory is just starting. You can ask SwaDe to find providers, or search again later.`;
+  } else {
+    gap = "area_not_covered";
+    note = `SwaDe doesn't cover ${location || "your area"} yet. The pilot covers ${pilotAreas(areas)}.`;
+  }
+  return {
+    searched: { category: ctx.category, location },
+    coverage,
+    gap,
+    note,
+    // Snapshot of listed, non-contact directory data at search time.
+    matches: matches.map((m) => ({
+      level: m.level,
+      matchedArea: m.matchedArea,
+      provider: m.provider,
+    })),
+  };
+}
+
+/** Line up the search results side by side. Only provider-stated facts; unknowns stay unknown. */
+function compareOptions(ctx: ToolContext): Record<string, unknown> {
+  const search = ctx.previous?.find_providers;
+  if (search?.mode === "nearby") {
+    const found = (search.matches ?? []) as NearbyEntry[];
+    if (found.length === 0) return { rows: [], note: "There are no options to compare yet." };
+    return {
+      rows: found.map((p) => ({
+        providerId: p.id,
+        name: p.businessName,
+        serves: distanceLabel(p),
+        match: distanceLabel(p),
+        offer: p.description ?? "Not stated",
+        price: p.serviceDetails ? `Provider says: ${p.serviceDetails}` : "Not stated: ask for a quote",
+        verification: p.verificationStatus === "submitted" ? "Verification submitted, not checked yet" : "Not verified yet",
+        ratings: "No ratings yet",
+        source: SOURCE_LABELS[p.source as keyof typeof SOURCE_LABELS] ?? "Source recorded by SwaDe",
+        specialities: p.subcategories.length ? p.subcategories.join(", ") : "Not stated",
+        hours: p.workingHours ? `Provider says: ${p.workingHours}` : "Not stated",
+        experience: p.yearsInBusiness === null ? "Not stated" : `Provider says: ${p.yearsInBusiness} year${p.yearsInBusiness === 1 ? "" : "s"}`,
+        languages: p.languages.length ? p.languages.join(", ") : "Not stated",
+        availability: availabilityLabel(p),
+        availabilityRaw: { availability: p.availability, availableUntil: p.availableUntil, availabilityConfirmedBy: p.availabilityConfirmedBy },
+        approx: p.approxLat !== null && p.approxLng !== null ? { lat: p.approxLat, lng: p.approxLng } : null,
+      })),
+      note: "Distances are approximate. Availability is shown only when the provider confirmed it. SwaDe hasn't verified these providers yet.",
+    };
+  }
+  const found = (search?.matches ?? []) as ProviderMatch[];
+  if (found.length === 0) return { rows: [], note: "There are no options to compare yet." };
+  return {
+    rows: buildComparison(found, SOURCE_LABELS),
+    note: "Ratings, verification and prices are shown only when known. SwaDe hasn't verified these providers yet.",
+  };
 }
 
 export interface ToolDefinition {
@@ -27,6 +162,8 @@ export interface ToolDefinition {
   implemented: boolean;
   /** "internal": SwaDe's own data only; "external": contacts a third party. */
   scope: "internal" | "external";
+  /** The executor must load the listed directory for the task's category. */
+  needsDirectory?: boolean;
   run?: (ctx: ToolContext) => Record<string, unknown>;
 }
 
@@ -47,7 +184,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     action: "prepare_quotation_request",
     implemented: true,
     scope: "internal",
-    run: (ctx) => ({ brief: buildQuotationBrief(ctx.category, ctx.requirements) }),
+    run: (ctx) => ({ brief: buildQuotationBrief(ctx.categoryLabel ?? null, ctx.requirements, ctx.detailLines ?? []) }),
   },
   {
     id: "safeguard_check",
@@ -58,9 +195,27 @@ export const TOOLS: readonly ToolDefinition[] = [
     scope: "internal",
     run: () => ({ note: "Valuable items need a named handover and photo confirmation at pickup and drop." }),
   },
+  // Phase 7: search SwaDe's own directory (no one is contacted).
+  {
+    id: "search_providers",
+    name: "Search SwaDe's provider directory",
+    stepKind: "find_providers",
+    action: "search",
+    implemented: true,
+    scope: "internal",
+    needsDirectory: true,
+    run: searchProviders,
+  },
+  {
+    id: "compare_options",
+    name: "Compare options",
+    stepKind: "compare_options",
+    action: "compare",
+    implemented: true,
+    scope: "internal",
+    run: compareOptions,
+  },
   // External tools: declared, not implemented. They refuse to run.
-  { id: "search_providers", name: "Search providers", stepKind: "find_providers", action: "search", implemented: false, scope: "external" },
-  { id: "compare_options", name: "Compare options", stepKind: "compare_options", action: "compare", implemented: false, scope: "external" },
   { id: "send_quotation_requests", name: "Send quotation requests", stepKind: "send_requests", action: "send_quotation_request", implemented: false, scope: "external" },
   { id: "collect_quotes", name: "Collect quotes", stepKind: "collect_quotes", action: null, implemented: false, scope: "external" },
   { id: "book_provider", name: "Book provider", stepKind: "book", action: "confirm_paid_booking", implemented: false, scope: "external" },

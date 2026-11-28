@@ -6,7 +6,7 @@ const t = (s: string) => deriveTaskTitle(s, quickRead(s));
 
 describe("deriveTaskTitle", () => {
   it("uses the service and timing when confident", () => {
-    expect(t("Find a reliable AC repair service near me for tomorrow.")).toBe("AC repair & service · tomorrow");
+    expect(t("Find a reliable AC repair service near me for tomorrow.")).toBe("AC servicing and repair · tomorrow");
   });
   it("marks quotation tasks", () => {
     expect(t("Get me three quotations for painting my two-bedroom flat.")).toBe("Quotes: Painting");

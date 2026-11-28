@@ -44,6 +44,7 @@ async function makeUser(label) {
 }
 
 let a, b;
+const leftoverUsers = []; // accounts a failed check couldn't delete; retried at the end
 try {
   a = await makeUser("a");
   b = await makeUser("b");
@@ -317,6 +318,188 @@ try {
       }
     }
 
+    // ------------------------------------------------- provider directory (Phase 7)
+    const { error: dirErr } = await admin.from("providers").select("id").limit(1);
+    if (dirErr?.code === "PGRST205") {
+      console.log("SKIP  directory checks: provider directory migration not applied yet");
+    } else {
+      const { data: area } = await admin.from("service_areas").select("id, slug").eq("slug", "nashik-amrutdham").single();
+      check("pilot area Amrutdham, Nashik is seeded", Boolean(area));
+      const phoneFor = () => `+9199${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+      const baseProvider = {
+        business_name: "RLS Test Plumbing (test data)",
+        source: "operator_onboarding",
+        source_note: "RLS test fixture, not a real provider",
+        consent_at: new Date().toISOString(),
+      };
+      const { data: listed } = await admin
+        .from("providers")
+        .insert({ ...baseProvider, phone: phoneFor() })
+        .select("id")
+        .single();
+      await admin.from("providers").update({ listing_status: "listed", listed_at: new Date().toISOString() }).eq("id", listed.id);
+      const { data: pending } = await admin
+        .from("providers")
+        .insert({ ...baseProvider, business_name: "RLS Pending (test data)", phone: phoneFor() })
+        .select("id")
+        .single();
+      await admin.from("provider_services").insert([{ provider_id: listed.id, category_id: "plumbing" }, { provider_id: pending.id, category_id: "plumbing" }]);
+      await admin.from("provider_areas").insert([{ provider_id: listed.id, area_id: area.id }, { provider_id: pending.id, area_id: area.id }]);
+
+      const { data: seen } = await a.client.from("providers").select("id, business_name").in("id", [listed.id, pending.id]);
+      check("customers see listed providers only (not pending)", seen?.length === 1 && seen[0].id === listed.id);
+
+      const { error: phoneErr } = await a.client.from("providers").select("phone").eq("id", listed.id);
+      check("customers cannot read provider phone numbers", Boolean(phoneErr), phoneErr?.code);
+      const { error: noteErr } = await a.client.from("providers").select("source_note, consent_at, email").eq("id", listed.id);
+      check("customers cannot read source notes, consent or email", Boolean(noteErr), noteErr?.code);
+
+      const { data: pendingSvc } = await a.client.from("provider_services").select("provider_id").eq("provider_id", pending.id);
+      check("services of unlisted providers are hidden", pendingSvc?.length === 0);
+
+      const { error: userInsErr } = await a.client.from("providers").insert({ ...baseProvider, phone: phoneFor() });
+      check("users cannot insert providers directly", Boolean(userInsErr), userInsErr?.code);
+
+      const { error: noConsentErr } = await admin.from("providers").insert({ ...baseProvider, consent_at: null, phone: phoneFor() });
+      check("provider records require recorded consent", Boolean(noConsentErr), noConsentErr?.code);
+
+      const { error: verifiedErr } = await admin.from("providers").update({ verification_status: "verified" }).eq("id", listed.id);
+      check("'verified' is refused until a verification process exists", verifiedErr?.code === "23514", verifiedErr?.code);
+
+      const { error: dupPhoneErr } = await admin.from("providers").insert({ ...baseProvider, phone: (await admin.from("providers").select("phone").eq("id", listed.id).single()).data.phone });
+      check("a phone number can only be registered once", dupPhoneErr?.code === "23505", dupPhoneErr?.code);
+
+      const { data: ev } = await admin.from("provider_events").insert({ provider_id: listed.id, actor_role: "system", type: "test" }).select("id").single();
+      const { data: evSeen } = await a.client.from("provider_events").select("id").eq("id", ev.id);
+      const { error: evEdit } = await admin.from("provider_events").update({ type: "x" }).eq("id", ev.id);
+      check("provider events are server-only and append-only", (evSeen ?? []).length === 0 && evEdit?.code === "42501", evEdit?.code);
+      // Deleting an account that authored events keeps the events, unlinks the person.
+      const actor = await makeUser("actor");
+      const { data: actorEv } = await admin
+        .from("provider_events")
+        .insert({ provider_id: listed.id, actor_user_id: actor.id, actor_role: "operator", type: "test_actor" })
+        .select("id")
+        .single();
+      const { error: actorDelErr } = await admin.auth.admin.deleteUser(actor.id);
+      if (actorDelErr) leftoverUsers.push(actor.id);
+      const { data: kept } = await admin.from("provider_events").select("actor_user_id, type").eq("id", actorEv.id).single();
+      check(
+        "deleting a staff account keeps their provider events, without the link (needs 20261129100000)",
+        !actorDelErr && kept?.actor_user_id === null && kept?.type === "test_actor",
+        actorDelErr?.message,
+      );
+      const { error: evEdit2 } = await admin.from("provider_events").update({ actor_user_id: a.id }).eq("id", actorEv.id);
+      check("provider events can't be re-attributed", evEdit2?.code === "42501", evEdit2?.code);
+
+      const { data: anonProviders } = await anonClient.from("providers").select("id");
+      check("anonymous users read no providers", !anonProviders || anonProviders.length === 0);
+
+      // Catalog (multi-category, database-driven)
+      const { data: cats } = await a.client.from("service_categories").select("id, active").eq("active", true);
+      check("12 pilot categories are active and readable", (cats ?? []).length === 12, String((cats ?? []).length));
+      const { error: catWriteErr } = await a.client.from("service_categories").update({ active: false }).eq("id", "plumbing");
+      const { data: stillActive } = await admin.from("service_categories").select("active").eq("id", "plumbing").single();
+      check("users cannot change the catalog", stillActive.active === true, catWriteErr?.code);
+      const { error: badCatErr } = await admin.from("provider_services").insert({ provider_id: listed.id, category_id: "not_a_category" });
+      check("provider services must reference a real category", badCatErr?.code === "23503", badCatErr?.code);
+
+      const { data: sub } = await admin.from("service_subcategories").select("id").eq("category_id", "plumbing").limit(1).single();
+      await admin.from("provider_subcategories").insert([{ provider_id: listed.id, subcategory_id: sub.id }, { provider_id: pending.id, subcategory_id: sub.id }]);
+      const { data: subsSeen } = await a.client.from("provider_subcategories").select("provider_id").in("provider_id", [listed.id, pending.id]);
+      check("specialities are visible only for listed providers", subsSeen?.length === 1 && subsSeen[0].provider_id === listed.id);
+
+      // Unmet demand (provider acquisition)
+      const { error: userDemandErr } = await a.client.from("service_demand").insert({ user_id: a.id, area_text: "Amrutdham" });
+      check("users cannot write demand directly (server only)", Boolean(userDemandErr), userDemandErr?.code);
+      const { data: demandTask } = await a.client
+        .from("tasks")
+        .insert({ user_id: a.id, title: "Electrician", request_text: "Need an electrician" })
+        .select("id")
+        .single();
+      const { data: dem, error: demErr } = await admin
+        .from("service_demand")
+        .insert({ user_id: a.id, task_id: demandTask.id, category_id: "electrical", area_text: "Amrutdham" })
+        .select("id")
+        .single();
+      check("system writer records demand for a task", !demErr, demErr?.message);
+      const { error: dupDemErr } = await admin.from("service_demand").insert({ user_id: a.id, task_id: demandTask.id, area_text: "Amrutdham" });
+      check("one demand request per task", dupDemErr?.code === "23505", dupDemErr?.code);
+      const { error: wrongOwnerDem } = await admin.from("service_demand").insert({ user_id: b.id, task_id: demandTask.id, area_text: "x" });
+      check("demand owner must match the task owner", Boolean(wrongOwnerDem) && wrongOwnerDem.code !== "23505", wrongOwnerDem?.code);
+      const { data: ownDem } = await a.client.from("service_demand").select("id").eq("id", dem.id);
+      const { data: otherDem } = await b.client.from("service_demand").select("id").eq("id", dem.id);
+      check("users read only their own demand requests", ownDem?.length === 1 && otherDem?.length === 0);
+
+      // ----------------------------------------------- proximity (live nearby discovery)
+      // Listed provider ~1.1 km north of the Amrutdham center, travels 5 km.
+      await admin.from("providers").update({ base_lat: 20.03401, base_lng: 73.82069, service_radius_km: 5 }).eq("id", listed.id);
+      await admin.from("providers").update({ base_lat: 20.02401, base_lng: 73.82069 }).eq("id", pending.id);
+      const { error: baseErr } = await a.client.from("providers").select("base_lat, base_lng").eq("id", listed.id);
+      check("customers cannot read provider base coordinates", Boolean(baseErr), baseErr?.code);
+      const { error: halfErr } = await admin.from("providers").update({ base_lat: 20.1, base_lng: null }).eq("id", listed.id);
+      check("a base location needs both coordinates", halfErr?.code === "23514", halfErr?.code);
+
+      const near = { p_category: "plumbing", p_lat: 20.024, p_lng: 73.821, p_radius_km: 25 };
+      const { data: nearby, error: nearErr } = await a.client.rpc("search_nearby_providers", near);
+      const mine = (nearby ?? []).filter((r) => r.provider_id === listed.id || r.provider_id === pending.id);
+      check("nearby search returns listed providers only", !nearErr && mine.length === 1 && mine[0].provider_id === listed.id, nearErr?.message);
+      const row = mine[0] ?? {};
+      check(
+        "nearby search rounds distance (0.1 km) and position (~1 km)",
+        Math.abs(Number(row.distance_km) - 1.1) < 0.15 && Number(row.approx_lat) === 20.03 && Number(row.approx_lng) === 73.82,
+        JSON.stringify({ d: row.distance_km, lat: row.approx_lat, lng: row.approx_lng }),
+      );
+      check("nearby rows carry no contact details", !("phone" in row) && !("email" in row) && !("base_lat" in row));
+      check("without a live confirmation the provider isn't 'available now'", row.availability !== "available_now", row.availability);
+      const { data: far } = await a.client.rpc("search_nearby_providers", { ...near, p_lat: 20.2, p_lng: 73.82 });
+      check("providers aren't matched beyond their own service radius", !(far ?? []).some((r) => r.provider_id === listed.id));
+      const { error: anonRpcErr } = await anonClient.rpc("search_nearby_providers", near);
+      check("anonymous users cannot run the nearby search", Boolean(anonRpcErr), anonRpcErr?.code);
+
+      // Availability: explicit, short-lived, attributed.
+      const in2h = new Date(Date.now() + 2 * 3600_000).toISOString();
+      const { error: noWhoErr } = await admin.from("providers").update({ available_until: in2h }).eq("id", listed.id);
+      check("'available now' must record who confirmed it", noWhoErr?.code === "23514", noWhoErr?.code);
+      const { error: tooLongErr } = await admin
+        .from("providers")
+        .update({ available_until: new Date(Date.now() + 24 * 3600_000).toISOString(), availability_confirmed_by: "staff" })
+        .eq("id", listed.id);
+      check("'available now' lasts at most 8 hours", tooLongErr?.code === "23514", tooLongErr?.code);
+      await admin.from("providers").update({ available_until: in2h, availability_confirmed_by: "provider" }).eq("id", listed.id);
+      const { data: liveRows } = await a.client.rpc("search_nearby_providers", near);
+      const live = (liveRows ?? []).find((r) => r.provider_id === listed.id);
+      check("a live confirmation shows as available now", live?.availability === "available_now" && live?.availability_confirmed_by === "provider");
+      const { error: userAvailErr } = await a.client.from("providers").update({ available_until: null }).eq("id", listed.id);
+      const { data: stillLive } = await admin.from("providers").select("available_until").eq("id", listed.id).single();
+      check("customers cannot change provider availability", stillLive.available_until !== null, userAvailErr?.code);
+      await admin.from("providers").update({ available_until: new Date(Date.now() - 60_000).toISOString(), availability_confirmed_by: "provider" }).eq("id", listed.id);
+      const { data: expiredRows } = await a.client.rpc("search_nearby_providers", near);
+      const expired = (expiredRows ?? []).find((r) => r.provider_id === listed.id);
+      check("an expired confirmation is never shown as available now", expired && expired.availability !== "available_now", expired?.availability);
+      await admin.from("providers").update({ available_until: in2h, availability_confirmed_by: "staff" }).eq("id", listed.id);
+      await admin.from("providers").update({ listing_status: "unlisted", listed_at: null }).eq("id", listed.id);
+      const { data: unlistedAvail } = await admin.from("providers").select("available_until").eq("id", listed.id).single();
+      check("unlisting clears 'available now'", unlistedAvail.available_until === null);
+
+      // Task location: owner-only, cleared when the task closes.
+      const { data: locTask } = await a.client
+        .from("tasks")
+        .insert({ user_id: a.id, title: "Plumber nearby", request_text: "Need a plumber (test data)" })
+        .select("id")
+        .single();
+      const { error: locErr } = await admin.from("tasks").update({ service_lat: 20.024, service_lng: 73.821, location_source: "device" }).eq("id", locTask.id);
+      check("system writer stores a rounded task location", !locErr, locErr?.message);
+      const { data: otherLoc } = await b.client.from("tasks").select("service_lat").eq("id", locTask.id);
+      check("other users cannot read a task's location", otherLoc?.length === 0);
+      const { error: halfLocErr } = await admin.from("tasks").update({ service_lat: 20.1, service_lng: null }).eq("id", locTask.id);
+      check("a task location needs both coordinates", halfLocErr?.code === "23514", halfLocErr?.code);
+      await admin.from("tasks").update({ state: "CANCELLED" }).eq("id", locTask.id);
+      const { data: closedLoc } = await admin.from("tasks").select("service_lat, service_lng, location_source").eq("id", locTask.id).single();
+      check("task location is deleted when the task closes", closedLoc.service_lat === null && closedLoc.service_lng === null && closedLoc.location_source === null);
+
+      await admin.from("providers").delete().in("id", [listed.id, pending.id]);
+    }
+
     const { data: anonTasks } = await anonClient.from("tasks").select("id");
     check("anonymous users read no tasks", !anonTasks || anonTasks.length === 0);
     void tasksTable;
@@ -324,6 +507,7 @@ try {
 } catch (e) {
   check("test setup", false, e instanceof Error ? e.message : String(e));
 } finally {
+  for (const id of leftoverUsers) await admin.auth.admin.deleteUser(id);
   for (const u of [a, b]) {
     if (!u) continue;
     const { error } = await admin.auth.admin.deleteUser(u.id);

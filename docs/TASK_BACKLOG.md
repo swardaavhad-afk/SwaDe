@@ -12,13 +12,33 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 4.v3 | Workspace e2e in AI mode + review 10+ real conversations for honesty and question quality | P0 | 4.v2 | Todo |
 | 4.v4 | Before real users: paid AI tier (Gemini paid or Anthropic) | P0 | launch | Todo |
 
-## Phase 7: Discovery (next)
+## Phase 7: Discovery (verified)
 | # | Task | Pri | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| 7.0 | Founder: launch city/area + first service category | P0 | founder | **Blocked (founder)** |
-| 7.1 | Provider schema + source attribution + RLS | P0 | 7.0 | Todo |
-| 7.2 | Operator entry form (admin-lite, role-gated) for real provider records | P0 | 7.1 | Todo |
-| 7.3 | `search_providers` tool (internal DB, category + area), comparison view | P0 | 7.1 | Todo |
+| 7.0 | Launch config: Amrutdham, Nashik · multi-category (12 services) | P0 | founder | Done (revised) |
+| 7.v1 | Founder applies `20261128230000_provider_directory.sql` and sets own role to `admin` | P0 | founder | Done |
+| 7.v2 | `test:rls` + `test:e2e-providers` (390/1280) + `test:e2e-workspace` | P0 | 7.v1 | Done (2026-11-28) |
+| 7.v3 | Founder applies `20261129100000_provider_events_actor_erasure.sql`; `test:rls` 94/94 | P0 | founder | Done (2026-11-28) |
+| 7.1 | Provider schema + source attribution + consent + RLS/column grants | P0 | — | Done (not applied) |
+| 7.2 | Staff onboarding + review (role-gated `/ops`) | P0 | — | Done |
+| 7.3 | Self-registration `/providers/join` | P0 | — | Done |
+| 7.4 | `search_providers` + `compare_options` tools, results UI, search again | P0 | — | Done |
+| 7.8 | DB catalog (categories, specialities, request fields) + parity test | P0 | — | Done (not applied) |
+| 7.9 | Category choice + category-specific fields in the details form | P0 | — | Done |
+| 7.10 | Coverage-gap request (`service_demand`) + staff demand view | P0 | — | Done |
+| 7.11 | Admin catalog & areas page | P1 | — | Done |
+| 7.12 | Notify customers when a provider for their requested service joins (needs notifications, Phase 13) | P2 | Phase 13 | Todo |
+| 7.13 | Admin editing of category request fields in the UI (today via SQL) | P3 | — | Todo |
+| 7.5 | Founder onboards first real Amrutdham providers across services (with consent) | P0 | 7.v1 | Todo |
+| 7.6 | Staff edit of provider details; provider self-edit (Phase 11 portal) | P2 | — | Todo |
+| 7.7 | Map + distance (Leaflet/OSM, PostGIS; no paid APIs) | P1 | — | Done |
+| 7.14 | Location capture: device (permission on tap), map pin, area fallback; rounded; deleted on close | P0 | — | Done (not applied) |
+| 7.15 | `search_nearby_providers()` RPC, radius expansion, search wider, multi-factor ranking | P0 | — | Done (not applied) |
+| 7.16 | Explicit short-lived "available now" (provider self + staff), never stale | P0 | — | Done (not applied) |
+| 7.17 | Provider base pin, travel radius, accepts scheduling at onboarding | P1 | — | Done |
+| 7.18 | Provider self-edit of base location / radius (today: set at registration; staff via SQL) | P2 | Phase 11 | Todo |
+| 7.19 | Switch tile provider before scale (OSM usage policy) | P2 | traffic | Todo |
+| 7.20 | Response reliability + feedback signals in ranking (once Phase 8/14 data exists) | P2 | Phases 8, 14 | Todo |
 
 ## Phase 6: Execution engine and approvals (verified)
 | # | Task | Pri | Status |

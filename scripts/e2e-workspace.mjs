@@ -216,7 +216,7 @@ try {
     const t = await page.text();
     expect(t.includes("Plan ready"), "status should be 'Plan ready'");
     expect(t.includes("Needs your approval"), "approval steps not marked");
-    expect(t.includes("Not available yet"), "unavailable steps not labelled honestly");
+    // Since Phase 7 every quotation step is either available or "Coming soon" (no "Not available yet").
     expect(t.includes("Coming soon"), "coming-soon steps not labelled");
     expect(t.includes("Your plan is ready"), "plan message missing");
     const { data: task } = await admin.from("tasks").select("state, requirements_complete").eq("id", taskId).single();
@@ -225,11 +225,11 @@ try {
     expect(plans.length === 1 && plans[0].status === "active" && plans[0].version === 1, JSON.stringify(plans));
     const { data: steps } = await admin.from("task_steps").select("kind, status, availability").eq("plan_id", plans[0].id);
     expect(steps.every((st) => st.status !== "done" || st.availability === "available"), "a step is done without capability");
-    expect(steps.filter((st) => st.status === "done").map((st) => st.kind).sort().join() === "confirm_requirements,prepare_brief", "unexpected done steps");
+    expect(steps.filter((st) => st.status === "done").map((st) => st.kind).sort().join() === "confirm_requirements,find_providers,prepare_brief", "unexpected done steps");
     // Phase 6: SwaDe's own steps ran through the execution engine and were audited.
     const { data: runs } = await admin.from("tool_runs").select("tool_id, outcome").eq("task_id", taskId);
     const ok = (runs ?? []).filter((r) => r.outcome === "success").map((r) => r.tool_id).sort().join();
-    expect(ok === "prepare_brief,record_requirements", `audit rows: ${JSON.stringify(runs)}`);
+    expect(ok === "prepare_brief,record_requirements,search_providers", `audit rows: ${JSON.stringify(runs)}`);
     await shot("03b-plan");
   });
 

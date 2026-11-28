@@ -7,6 +7,8 @@ const pub: PublicEnv = {
   NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
   NEXT_PUBLIC_CONTACT_EMAIL: undefined,
+  NEXT_PUBLIC_MAP_TILE_URL: undefined,
+  NEXT_PUBLIC_MAP_ATTRIBUTION: undefined,
 };
 const srv = (over: Partial<ServerEnv>): ServerEnv => ({
   SUPABASE_SERVICE_ROLE_KEY: undefined,
@@ -41,8 +43,11 @@ describe("computeIntegrations", () => {
   it("reports OpenAI honestly as not implemented, even with a key", () => {
     expect(computeIntegrations(pub, srv({ AI_PROVIDER: "openai", OPENAI_API_KEY: "k" })).ai).toBe("not_implemented");
   });
-  it("payments, messaging and maps are not implemented", () => {
+  it("payments and messaging are not implemented", () => {
     const r = computeIntegrations(pub, srv({}));
-    expect([r.payments, r.sms, r.whatsapp, r.maps, r.email]).toEqual(Array(5).fill("not_implemented"));
+    expect([r.payments, r.sms, r.whatsapp, r.email]).toEqual(Array(4).fill("not_implemented"));
+  });
+  it("maps work with the default tiles (no key)", () => {
+    expect(computeIntegrations(pub, srv({})).maps).toBe("configured");
   });
 });

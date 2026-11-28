@@ -134,7 +134,129 @@ describe("tool registry", () => {
   });
 
   it("the brief tool produces the brief from the user's details", () => {
-    const out = toolFor("prepare_brief")!.run!({ category: "painting", requirements: { ...EMPTY_REQUIREMENTS, scope: "2BHK walls" } });
+    const out = toolFor("prepare_brief")!.run!({
+      category: "painting",
+      categoryLabel: "Painting",
+      detailLines: ["Where: Interior"],
+      requirements: { ...EMPTY_REQUIREMENTS, scope: "2BHK walls" },
+    });
+    expect(String(out.brief)).toContain("Quotation request: Painting");
     expect(String(out.brief)).toContain("Work needed: 2BHK walls");
+    expect(String(out.brief)).toContain("Where: Interior");
+  });
+});
+
+describe("directory tools (Phase 7)", () => {
+  const amrutdham = { slug: "nashik-amrutdham", locality: "Amrutdham", city: "Nashik" };
+  const listed = {
+    id: "p1",
+    businessName: "Provider One",
+    description: "Leak repairs and fittings",
+    source: "operator_onboarding",
+    verificationStatus: "unverified",
+    listedAt: "2026-11-28T10:00:00Z",
+    serviceDetails: null,
+    areas: [amrutdham],
+  };
+  const ctx = (location: string, directory = [listed], active = true) => ({
+    category: "plumbing",
+    categoryLabel: "Plumbing",
+    categoryActive: active,
+    requirements: { ...EMPTY_REQUIREMENTS, location },
+    directory,
+    areas: [amrutdham],
+  });
+
+  it("finds listed providers serving the location", () => {
+    const out = toolFor("find_providers")!.run!(ctx("Amrutdham, Nashik"));
+    expect((out.matches as unknown[]).length).toBe(1);
+    expect(String(out.note)).toContain("Found 1 provider");
+  });
+
+  it("says honestly when none are listed in a covered area", () => {
+    const out = toolFor("find_providers")!.run!(ctx("Amrutdham, Nashik", []));
+    expect(out.matches).toEqual([]);
+    expect(String(out.note)).toContain("No providers are listed with SwaDe for Plumbing");
+  });
+
+  it("says when SwaDe isn't listing providers for a category yet", () => {
+    const out = toolFor("find_providers")!.run!(ctx("Amrutdham", [], false));
+    expect(out.gap).toBe("not_offered");
+    expect(String(out.note)).toContain("isn't listing providers for Plumbing in the pilot yet");
+  });
+
+  it("asks the user to choose a service when the category is unknown", () => {
+    const out = toolFor("find_providers")!.run!({ ...ctx("Amrutdham"), category: null });
+    expect(out.gap).toBe("no_category");
+  });
+
+  it("says when the area isn't covered at all", () => {
+    const out = toolFor("find_providers")!.run!(ctx("Kothrud, Pune", []));
+    expect(String(out.note)).toContain("doesn't cover Kothrud, Pune yet");
+    expect(String(out.note)).toContain("Amrutdham, Nashik");
+  });
+
+  it("compares only what was found, with unknowns shown as unknown", () => {
+    const found = toolFor("find_providers")!.run!(ctx("Amrutdham"));
+    const out = toolFor("compare_options")!.run!({ ...ctx("Amrutdham"), previous: { find_providers: found } });
+    const [row] = out.rows as { ratings: string; price: string; verification: string }[];
+    expect(row).toMatchObject({ ratings: "No ratings yet", price: "Not stated: ask for a quote", verification: "Not verified yet" });
+    expect(toolFor("compare_options")!.run!({ ...ctx("Amrutdham"), previous: {} }).rows).toEqual([]);
+  });
+});
+
+describe("proximity search mode", () => {
+  const base = {
+    id: "n1",
+    businessName: "Nearby One",
+    description: null,
+    source: "operator_onboarding",
+    verificationStatus: "unverified",
+    listedAt: "2026-11-01T00:00:00Z",
+    serviceDetails: null,
+    subcategories: [],
+    languages: [],
+    yearsInBusiness: null,
+    workingHours: null,
+    distanceKm: 2,
+    approxLat: 20.02,
+    approxLng: 73.82,
+    availability: "service_area" as const,
+    availableUntil: null,
+    availabilityConfirmedAt: null,
+    availabilityConfirmedBy: null,
+    matchType: "distance" as const,
+    areaLabel: null,
+  };
+  const ctx = (nearby: (typeof base)[], max?: number) => ({
+    category: "electrical",
+    categoryLabel: "Electrical",
+    categoryActive: true,
+    requirements: { ...EMPTY_REQUIREMENTS, location: "Current location" },
+    point: { lat: 20.024, lng: 73.821 },
+    nearby,
+    maxRadiusKm: max,
+  });
+
+  it("finds nearby providers and reports the radius used", () => {
+    const out = toolFor("find_providers")!.run!(ctx([base]));
+    expect(out.mode).toBe("nearby");
+    expect(String(out.note)).toContain("Found 1 Electrical provider within 25 km");
+  });
+
+  it("offers a wider search when none are nearby, then stops offering at 50 km", () => {
+    const out = toolFor("find_providers")!.run!(ctx([]));
+    expect(out.gap).toBe("none_nearby");
+    expect(out.canWiden).toBe(true);
+    expect(String(out.note)).toContain("search wider");
+    const wide = toolFor("find_providers")!.run!(ctx([], 50));
+    expect(wide.canWiden).toBe(false);
+  });
+
+  it("comparison shows approximate distance and honest availability", () => {
+    const found = toolFor("find_providers")!.run!(ctx([base]));
+    const out = toolFor("compare_options")!.run!({ ...ctx([base]), previous: { find_providers: found } });
+    const [row] = out.rows as { serves: string; availability: string; ratings: string }[];
+    expect(row).toMatchObject({ serves: "About 2.0 km away", availability: "Serves this area: availability not confirmed", ratings: "No ratings yet" });
   });
 });

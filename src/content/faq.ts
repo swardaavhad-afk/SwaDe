@@ -21,7 +21,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Which cities will you cover?",
-    a: "We're starting small in India so we can do each task well. We'll publish the areas we serve before opening sign-ups there.",
+    a: "We're starting small so we can do each task well: Amrutdham, Nashik is the first pilot area, for everyday home services. More areas will follow, and we'll list each one here as it opens.",
   },
   {
     q: "What happens to my information?",

@@ -2,8 +2,12 @@ import { Check, Clock, Hand, Lock, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CAPABILITIES, type StepKind } from "@/domain/plans/capabilities";
 import { cn } from "@/lib/cn";
+import type { LiveAvailability } from "@/domain/geo/nearby";
 import type { ApprovalRow, PlanRow, StepRow } from "@/server/tasks/queries";
 import { ApprovalCard } from "./approval-card";
+import { ComparisonResult, SearchResult } from "./discovery-results";
+import { RequestProviders } from "./request-providers";
+import { SearchAgain } from "./search-again";
 
 /**
  * The task plan. Every step says honestly whether SwaDe can do it today, and
@@ -37,12 +41,32 @@ function briefOf(step: StepRow): string | null {
   return r && typeof r === "object" && !Array.isArray(r) && typeof r.brief === "string" ? r.brief : null;
 }
 
+function gapOf(result: unknown): string {
+  return result && typeof result === "object" && !Array.isArray(result) && typeof (result as { gap?: unknown }).gap === "string"
+    ? String((result as { gap: string }).gap)
+    : "none";
+}
+
 function noteOf(step: StepRow): string | null {
   const r = step.result;
   return r && typeof r === "object" && !Array.isArray(r) && typeof r.note === "string" ? r.note : null;
 }
 
-export function PlanView({ plan, approvals = [] }: { plan: PlanRow & { steps: StepRow[] }; approvals?: ApprovalRow[] }) {
+export function PlanView({
+  plan,
+  approvals = [],
+  taskId,
+  canSearchAgain = false,
+  demandRequested = false,
+  live,
+}: {
+  live?: LiveAvailability | null;
+  plan: PlanRow & { steps: StepRow[] };
+  approvals?: ApprovalRow[];
+  taskId?: string;
+  canSearchAgain?: boolean;
+  demandRequested?: boolean;
+}) {
   const done = plan.steps.filter((s) => s.status === "done").length;
   return (
     <section aria-labelledby="plan-title" className="rounded-[1.25rem] bg-surface p-5 ring-1 ring-line sm:p-6">
@@ -95,7 +119,19 @@ export function PlanView({ plan, approvals = [] }: { plan: PlanRow & { steps: St
                     <Users className="size-3" aria-hidden /> Will be handled by a {MODE_COPY.assisted}
                   </p>
                 ) : null}
-                {note ? <p className="mt-1 text-xs text-ink-subtle">{note}</p> : null}
+                {note && step.kind !== "find_providers" && step.kind !== "compare_options" ? (
+                  <p className="mt-1 text-xs text-ink-subtle">{note}</p>
+                ) : null}
+                {step.kind === "find_providers" && isDone ? (
+                  <>
+                    <SearchResult result={step.result} taskId={taskId} canWiden={canSearchAgain} live={live} />
+                    {taskId && canSearchAgain && gapOf(step.result) !== "none" && gapOf(step.result) !== "no_category" ? (
+                      <RequestProviders taskId={taskId} requested={demandRequested} />
+                    ) : null}
+                    {canSearchAgain && taskId ? <SearchAgain taskId={taskId} /> : null}
+                  </>
+                ) : null}
+                {step.kind === "compare_options" && isDone ? <ComparisonResult result={step.result} live={live} /> : null}
                 {step.kind === "approve" && !approval && !isDone ? (
                   <p className="mt-1 text-xs text-ink-subtle">
                     SwaDe will ask for your approval here once there&apos;s something concrete to approve, such as a provider and a price.

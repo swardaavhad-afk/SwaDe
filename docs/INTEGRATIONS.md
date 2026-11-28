@@ -49,3 +49,14 @@ Both routes stay supported.
 - **Free-tier data terms:** Google may use prompts and responses to improve its products, and human reviewers may read them. "Do not submit sensitive, confidential, or personal information to the Unpaid Services." Free tier = development with test data only. In the EEA, Switzerland and the UK only paid services may be offered to users.
 - **Eligibility:** decided per Google Cloud project. If Google returns "free tier is not available for this project", verify the project at https://aistudio.google.com/projects ("Verify project", QR scan with a phone), use a new AI Studio project and verify it, or enable billing (`GEMINI_TIER=paid`). A new key in the same project doesn't help.
 - Cost logging: free-tier calls are logged in `ai_usage` with cost 0. On the paid tier, cost is recorded as unknown (null) until Gemini prices are added to `src/domain/ai/pricing.ts`.
+
+## Maps (Leaflet + OpenStreetMap tiles)
+- **Status: configured** (no key). Leaflet 1.9.4 renders the map in the browser only. Default tiles: `https://tile.openstreetmap.org/{z}/{x}/{y}.png` with the required "© OpenStreetMap contributors" attribution.
+- **Policy:** OSM's tile servers are donated, so heavy use is not allowed (see the OSM Tile Usage Policy). Fine for a low-traffic pilot. Before scaling, set `NEXT_PUBLIC_MAP_TILE_URL` and `NEXT_PUBLIC_MAP_ATTRIBUTION` to a tile provider (free tiers exist) or self-hosted tiles.
+- **No geocoding API** is used. Locations come from the device (with permission), a map pin, or an area's stored center. The Amrutdham center is an OSM Nominatim reference point (ODbL), entered once.
+- The browser fetches tiles directly from the tile host, which sees the visitor's IP and the viewed map area (like any embedded map). Coordinates are never sent to the tile host as parameters.
+
+## Provider data sources
+- Allowed: direct onboarding by SwaDe staff with the provider's consent, voluntary self-registration (`/providers/join`), partnerships with consent, data sources whose terms permit this use. Each record stores its source, a note and the consent time.
+- Not allowed: scraping websites, maps or directories, copying listings, inventing providers, contact details, credentials, ratings or availability.
+- No external directory API is integrated.

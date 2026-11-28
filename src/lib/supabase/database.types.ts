@@ -72,6 +72,11 @@ export interface Database {
           quick_read: Json | null;
           requirements: Json | null;
           requirements_complete: boolean;
+          category_details: Json | null;
+          service_lat: number | null;
+          service_lng: number | null;
+          location_source: "device" | "map_pin" | "area" | null;
+          search_radius_km: number | null;
           closed_at: string | null;
           created_at: string;
           updated_at: string;
@@ -94,6 +99,11 @@ export interface Database {
           quick_read?: Json | null;
           requirements?: Json | null;
           requirements_complete?: boolean;
+          category_details?: Json | null;
+          service_lat?: number | null;
+          service_lng?: number | null;
+          location_source?: "device" | "map_pin" | "area" | null;
+          search_radius_km?: number | null;
         };
         Relationships: [];
       };
@@ -267,6 +277,144 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      service_categories: {
+        Row: { id: string; label: string; description: string | null; request_fields: Json; active: boolean; sort: number; created_at: string };
+        Insert: { id: string; label: string; description?: string | null; request_fields?: Json; active?: boolean; sort?: number };
+        Update: { active?: boolean; label?: string; description?: string | null; request_fields?: Json; sort?: number };
+        Relationships: [];
+      };
+      service_subcategories: {
+        Row: { id: string; category_id: string; slug: string; label: string; active: boolean; sort: number };
+        Insert: { category_id: string; slug: string; label: string; active?: boolean; sort?: number };
+        Update: { active?: boolean; label?: string; sort?: number };
+        Relationships: [];
+      };
+      provider_subcategories: {
+        Row: { provider_id: string; subcategory_id: string };
+        Insert: { provider_id: string; subcategory_id: string };
+        Update: never;
+        Relationships: [];
+      };
+      service_demand: {
+        Row: {
+          id: string;
+          user_id: string;
+          task_id: string | null;
+          category_id: string | null;
+          area_text: string;
+          area_id: string | null;
+          status: "open" | "recruiting" | "fulfilled" | "closed";
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: { user_id: string; task_id?: string | null; category_id?: string | null; area_text: string; area_id?: string | null };
+        Update: { status?: "open" | "recruiting" | "fulfilled" | "closed" };
+        Relationships: [];
+      };
+      service_areas: {
+        Row: {
+          id: string;
+          slug: string;
+          locality: string;
+          city: string;
+          state: string;
+          country: string;
+          center_lat: number | null;
+          center_lng: number | null;
+          radius_km: number;
+          center_source: string | null;
+          active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          slug: string;
+          locality: string;
+          city: string;
+          state: string;
+          country?: string;
+          center_lat?: number | null;
+          center_lng?: number | null;
+          radius_km?: number;
+          center_source?: string | null;
+          active?: boolean;
+        };
+        Update: { active?: boolean };
+        Relationships: [];
+      };
+      providers: {
+        Row: {
+          id: string;
+          business_name: string;
+          description: string | null;
+          languages: string[];
+          years_in_business: number | null;
+          working_hours: string | null;
+          base_lat: number | null;
+          base_lng: number | null;
+          service_radius_km: number;
+          accepts_scheduling: boolean;
+          available_until: string | null;
+          availability_confirmed_at: string | null;
+          availability_confirmed_by: "provider" | "staff" | null;
+          contact_name: string | null;
+          phone: string;
+          email: string | null;
+          source: "operator_onboarding" | "self_registration" | "partnership" | "permitted_source";
+          source_note: string;
+          consent_at: string;
+          owner_user_id: string | null;
+          created_by: string | null;
+          listing_status: "pending" | "listed" | "unlisted" | "rejected";
+          verification_status: "unverified" | "submitted" | "under_review" | "verified" | "rejected" | "suspended";
+          listed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          business_name: string;
+          description?: string | null;
+          languages?: string[];
+          years_in_business?: number | null;
+          working_hours?: string | null;
+          base_lat?: number | null;
+          base_lng?: number | null;
+          service_radius_km?: number;
+          accepts_scheduling?: boolean;
+          contact_name?: string | null;
+          phone: string;
+          email?: string | null;
+          source: "operator_onboarding" | "self_registration" | "partnership" | "permitted_source";
+          source_note: string;
+          consent_at: string;
+          owner_user_id?: string | null;
+          created_by?: string | null;
+        };
+        Update: {
+          listing_status?: "pending" | "listed" | "unlisted" | "rejected";
+          listed_at?: string | null;
+          available_until?: string | null;
+          availability_confirmed_by?: "provider" | "staff" | null;
+        };
+        Relationships: [];
+      };
+      provider_services: {
+        Row: { provider_id: string; category_id: string; details: string | null };
+        Insert: { provider_id: string; category_id: string; details?: string | null };
+        Update: never;
+        Relationships: [];
+      };
+      provider_areas: {
+        Row: { provider_id: string; area_id: string };
+        Insert: { provider_id: string; area_id: string };
+        Update: never;
+        Relationships: [];
+      };
+      provider_events: {
+        Row: { id: string; provider_id: string; actor_user_id: string | null; actor_role: "operator" | "admin" | "provider" | "system"; type: string; data: Json | null; created_at: string };
+        Insert: { provider_id: string; actor_user_id?: string | null; actor_role: "operator" | "admin" | "provider" | "system"; type: string; data?: Json | null };
+        Update: never;
+        Relationships: [];
+      };
       ai_usage: {
         Row: {
           id: string;
@@ -307,7 +455,33 @@ export interface Database {
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      search_nearby_providers: {
+        Args: { p_category: string; p_lat: number; p_lng: number; p_radius_km: number };
+        Returns: {
+          provider_id: string;
+          business_name: string;
+          description: string | null;
+          languages: string[];
+          years_in_business: number | null;
+          working_hours: string | null;
+          source: string;
+          verification_status: string;
+          listed_at: string | null;
+          service_details: string | null;
+          subcategories: string[];
+          distance_km: number | null;
+          approx_lat: number | null;
+          approx_lng: number | null;
+          availability: "available_now" | "scheduling" | "service_area";
+          available_until: string | null;
+          availability_confirmed_at: string | null;
+          availability_confirmed_by: "provider" | "staff" | null;
+          match_type: "distance" | "area";
+          area_label: string | null;
+        }[];
+      };
+    };
     Enums: {
       user_role: UserRole;
       preferred_language: PreferredLanguage;

@@ -47,7 +47,8 @@ export function computeIntegrations(pub: PublicEnv, srv: ServerEnv): Integration
     email: "not_implemented",
     sms: "not_implemented",
     whatsapp: "not_implemented",
-    maps: "not_implemented",
+    // Map display (Leaflet + tiles). Works with the OpenStreetMap default; no key needed.
+    maps: "configured",
   };
 }
 

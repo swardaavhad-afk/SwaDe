@@ -33,6 +33,8 @@ export interface TaskDetail {
   events: EventRow[];
   plan: (PlanRow & { steps: StepRow[] }) | null;
   approvals: ApprovalRow[];
+  /** The user asked SwaDe to find providers for this task. */
+  demandRequested: boolean;
 }
 
 /** Returns null for malformed ids, missing tasks and other users' tasks (RLS). */
@@ -42,11 +44,12 @@ export const getMyTask = cache(async (taskId: string): Promise<TaskDetail | null
   const { data: task, error } = await supabase.from("tasks").select("*").eq("id", taskId).maybeSingle();
   if (error) throw new Error(`getMyTask failed: ${error.code}`);
   if (!task) return null;
-  const [messages, events, plan, approvals] = await Promise.all([
+  const [messages, events, plan, approvals, demand] = await Promise.all([
     supabase.from("task_messages").select("*").eq("task_id", taskId).order("created_at").limit(300),
     supabase.from("task_events").select("*").eq("task_id", taskId).order("created_at").limit(300),
     supabase.from("task_plans").select("*").eq("task_id", taskId).eq("status", "active").maybeSingle(),
     supabase.from("task_approvals").select("*").eq("task_id", taskId).order("created_at", { ascending: false }).limit(50),
+    supabase.from("service_demand").select("id").eq("task_id", taskId).maybeSingle(),
   ]);
   if (messages.error || events.error) throw new Error("getMyTask related rows failed");
   // PGRST205: plans table not migrated yet. Show the task without a plan rather than failing.
@@ -60,5 +63,12 @@ export const getMyTask = cache(async (taskId: string): Promise<TaskDetail | null
   }
   // PGRST205: approvals table not migrated yet → treat as none.
   if (approvals.error && approvals.error.code !== "PGRST205") throw new Error("getMyTask approvals failed");
-  return { task, messages: messages.data, events: events.data, plan: activePlan, approvals: approvals.data ?? [] };
+  return {
+    task,
+    messages: messages.data,
+    events: events.data,
+    plan: activePlan,
+    approvals: approvals.data ?? [],
+    demandRequested: Boolean(demand.data),
+  };
 });

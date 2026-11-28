@@ -1,5 +1,48 @@
 # Changelog
 
+## 2026-11-28: Phase 7 verified live
+### Fixed (found by the live runs)
+- **Wrong service after a validation error:** React resets a form after its action; the controlled Service select fell back to its first option (Plumbing) in the DOM while state kept the real choice, so the corrected save silently changed an AC task to Plumbing. The select is re-synced after every action result.
+- **Withdrawn availability shown as live:** stored search results kept a provider's original expiry, so ending "available now" early still showed it. The task page now reads current availability through the same RPC (user's own session) and overlays it (`withLiveAvailability`); providers no longer found lose "available now".
+- **Accounts with provider history couldn't be deleted:** `provider_events.actor_user_id` is `on delete set null`, which the append-only trigger refused. New migration `20261129100000_provider_events_actor_erasure.sql` allows exactly that change.
+- Test scripts: a demand-owner check referenced a variable from another block (and could pass for the wrong reason); e2e waits for streamed staff pages; a regex inside a template literal collapsed into a comment; `innerText` respects CSS uppercase; outdated workspace expectations after Phase 7 made search available.
+### Added
+- `scripts/cleanup-test-data.mjs`: lists (dry run) or deletes leftovers of interrupted test runs (only "(test data)" providers and `rls-test-*`/`e2e-*@example.com` accounts).
+### Tests
+- RLS 94/94 (both migrations applied). Providers e2e 23/23 at 390px and 1280px. Workspace e2e and auth e2e pass. 227 unit tests.
+
+## 2026-11-28: Phase 7 live nearby discovery (code complete)
+### Added
+- PostGIS geospatial foundation in the (still unapplied) Phase 7 migration: area centers, provider base location + service radius + `accepts_scheduling`, explicit short-lived availability (`available_until`, who confirmed, ≤ 8 h, cleared on unlisting), task service location (rounded, deleted on close), `search_radius_km`, and the `search_nearby_providers()` RPC (listed only, rounded distance/position, no contact data, signed-in only).
+- `src/domain/geo/nearby.ts`: rounding, radius expansion (3/6/12/25, 50 on request), multi-factor ranking (availability, verification, distance; reliability/feedback neutral until real data), honest availability and distance labels. Tests.
+- Proximity mode in `search_providers` / `compare_options` (radius used, "none nearby" gap, `canWiden`, availability in comparison).
+- Location picker on the task page: "Use my current location" (permission on tap), pick or adjust on a map, or choose an area. "Search wider (up to 50 km)". Nearby list + Leaflet map with the search circle and approximate markers.
+- Provider onboarding: optional base-location pin, "travels up to (km)", accepts scheduled requests. Availability controls for providers (`/providers/join`) and staff (`/ops/providers/[id]`, after a confirmation), logged as provider events. Area centers in `/ops/catalog`.
+- `leaflet` dependency (+ `@types/leaflet`). `NEXT_PUBLIC_MAP_TILE_URL` / `NEXT_PUBLIC_MAP_ATTRIBUTION`. Maps integration reported as configured.
+- `test:rls` proximity checks and e2e steps for device location, map, live/expired availability, staff confirmation, no-provider fallback with wider search, and denied-permission fallback.
+### Changed
+- An expired "available now" reads "Availability not confirmed right now" (it no longer falls back to a scheduling claim). Comparison availability is recomputed when shown.
+
+## 2026-11-28: Phase 7 revised to multi-category (code complete)
+### Added
+- Database catalog: `service_categories` (12 active pilot categories + 4 inactive, request-field configs) and `service_subcategories` (seeded specialities). Parity test with the code catalog.
+- Generic category-field engine (`src/domain/catalog/request-fields.ts`). Service choice + category fields in the details form. `tasks.category_details`. Category details in the brief. Plan fingerprint includes service + details.
+- Provider profile: languages, years in business, working hours, specialities (provider-stated). Multi-category onboarding validated against the live catalog.
+- Coverage gaps: `service_demand`, "Ask SwaDe to find providers", `/ops/demand`. Admin `/ops/catalog` (areas, category activation, specialities).
+### Changed
+- The code catalog now matches the founder's 12 categories (adds RO and water purifier servicing, CCTV, Gardening, renames AC/cleaning/moving labels). Labels and active flags come from the DB at runtime.
+- Search notes distinguish not-offered, no-providers, uncovered and no-category gaps. Public copy describes a multi-category pilot in Amrutdham.
+
+## 2026-11-28: Phase 7 (provider discovery, first cut, superseded)
+### Added
+- Migration `20261128230000_provider_directory.sql` (areas, providers, services, areas, events; consent required; customers read listed + non-contact columns only; `verified` refused).
+- `src/domain/providers/` (schemas, matching, comparison) with 12 tests. Directory tools `search_providers` / `compare_options` implemented (internal, audited).
+- `src/server/providers/` (directory read via RLS, staff/self-registration services, actions). `requireStaff()`.
+- Pages: `/ops/providers`, `/ops/providers/new`, `/ops/providers/[id]` (team), `/providers/join` (providers). Plan view shows search results, comparison and "Search again".
+- `scripts/e2e-providers.mjs` (`npm run test:e2e-providers`). Directory checks in `test:rls`.
+### Changed
+- Capabilities `find_providers` / `compare_options` are available (directory only). Public copy names the pilot. "List your business" in the footer.
+
 ## 2026-11-28: Phase 6 verified live
 ### Fixed
 - After an approval the engine could target a step from a superseded plan version. Now scoped to the approval's plan, plus a `PLAN_SUPERSEDED` gate check.

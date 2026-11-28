@@ -111,3 +111,35 @@ user declines / request expires ─► back to PLANNED, nothing done
 ```
 - Registry: `src/domain/execution/tools.ts`. Gate: `src/domain/execution/guards.ts`. Executor: `src/server/execution/executor.ts`. Approvals: `src/server/approvals/service.ts`.
 - The DB backs every rule that matters: immutable approval scope, forward-only status, expiry, single use, append-only audit, no "done" without capability.
+
+## Provider platform (Phase 7 built, later phases designed)
+**Catalog (data, not code).** `service_categories` (+ `request_fields` config) and `service_subcategories`, `service_areas`. Read via `src/server/catalog/service.ts`. Admins change them at `/ops/catalog`. The code catalog (`src/domain/intents/catalog.ts`) holds classifier keywords only. `catalog.test.ts` keeps ids and labels in parity with the seed. Generic field engine: `src/domain/catalog/request-fields.ts` (parse, validate, describe).
+
+| Capability | Status | Where |
+| --- | --- | --- |
+| Onboarding (staff + self-registration, consent-first) | ✅ Phase 7 | `src/server/providers/service.ts`, `/ops/providers/new`, `/providers/join` |
+| Provider profile (provider-stated languages, years, hours, charges, specialities) | ✅ Phase 7 | `providers`, `provider_services`, `provider_subcategories` |
+| Locality / service areas | ✅ Phase 7 | `service_areas`, `provider_areas`, matching locality → city |
+| Discovery + matching + comparison | ✅ Phase 7 | `search_providers`, `compare_options` tools (audited) |
+| Coverage gaps → provider acquisition | ✅ Phase 7 | `service_demand`, "Ask SwaDe to find providers", `/ops/demand` |
+| Contact (share details / message provider) | ⏳ Phase 8 | Approval-gated `share_task_details` / `contact_provider`. Assisted first. Provider phone never shown before approval |
+| Quotes | ⏳ Phase 8 | `quotations`, `quotation_items` (cost, scope, materials, timing, exclusions, warranty, validity) |
+| Live nearby discovery (location, radius expansion, map + list) | ✅ Phase 7 | `search_nearby_providers()` (PostGIS), `src/domain/geo/nearby.ts`, `src/server/geo/`, `src/components/geo/` |
+| "Available now" (explicit, short-lived) | ✅ Phase 7 | `providers.available_until` + `availability_confirmed_by` (≤ 8 h, DB trigger). Set by the provider (`/providers/join`) or staff after a confirmation (`/ops/providers/[id]`) |
+| Availability slots / booking | ⏳ Phase 9 | Real slots only when providers confirm them |
+| Verification | ⏳ Phase 14 | Document review → `submitted`/`under_review`/`verified`. DB refuses `verified` until then |
+| Feedback / reputation | ⏳ Phase 14 | Only after completed, verified tasks. No ratings shown before then |
+
+**Flow.** Request → category (classifier/AI, or the user picks) + category fields → requirements complete → plan → `search_providers` (listed providers for the category, ranked by area) → `compare_options` → honest gap or options → (Phase 8) shortlist + approval → contact/quotes.
+
+### Geospatial matching (live nearby discovery)
+- **Storage.** Plain `numeric` lat/lng columns with **generated** PostGIS `geography(Point,4326)` columns + GiST indexes (`service_areas.center`, `providers.base_location`). PostgREST never has to serialise geography.
+- **Customer location.** `tasks.service_lat/lng` (`numeric(7,3)`, ≈110 m), `location_source` = `device` (browser geolocation after the user taps the button), `map_pin` (manual adjustment on the map) or `area` (approximate fallback = the area's center). Rounded in the browser and again on the server. Deleted by trigger when the task closes. Setting it fills the written location if empty and re-runs discovery.
+- **Search.** `search_nearby_providers(category, lat, lng, radius)` (security definer, signed-in only): listed providers for the category whose base is within the search radius **and** their own service radius, plus area-only providers whose area circle covers the point. Returns no contact data and no exact coordinates: distance rounded to 0.1 km and position rounded to 2 decimals (≈1 km). `availability` is `available_now` only while `available_until > now()`.
+- **Radius expansion.** `chooseRadius()` steps 3 → 6 → 12 → 25 km until ≥ 3 options. "Search wider" raises the task's max to 50 km. No results → honest message, wider search, then "Ask SwaDe to find providers" (demand).
+- **Ranking is not proximity alone** (`scoreEntry`, 0–100): availability (now 30 / scheduling 15 / area 5) + verification (15, none verified yet) + distance (up to 35, linear to the radius; area matches 15) + response reliability (10) + feedback (10). The last two are **neutral (0) until real data exists**; nothing is estimated.
+- **Stale presence.** Labels are computed at render time from the stored expiry, so a stored search result never keeps saying "available now".
+- **Map.** Leaflet (client-only, lazy) with OpenStreetMap tiles (attribution shown; `NEXT_PUBLIC_MAP_TILE_URL` to switch provider). The list is the primary view; the map adds the search circle and approximate markers.
+- **Text fallback.** Tasks without a service location still use the area-text matching (`matchArea`).
+
+**Extending.** New locality or city = a `service_areas` row (admin UI). New category = a `service_categories` row with `request_fields` (and optional classifier keywords in code for auto-detection; users can always pick it in the details form). New speciality = admin UI.

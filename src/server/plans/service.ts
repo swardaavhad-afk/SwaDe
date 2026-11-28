@@ -32,7 +32,7 @@ export async function ensurePlan(userId: string, taskId: string): Promise<PlanOu
   const supabase = await createSupabaseServerClient();
   const { data: task } = await supabase
     .from("tasks")
-    .select("id, state, intent, category, requirements, requirements_complete")
+    .select("id, state, intent, category, category_details, requirements, requirements_complete")
     .eq("id", taskId)
     .maybeSingle();
   if (!task) return "failed";
@@ -44,13 +44,17 @@ export async function ensurePlan(userId: string, taskId: string): Promise<PlanOu
   // Plans are created from UNDERSTANDING (first plan) or refreshed while PLANNED.
   if (task.state !== "UNDERSTANDING" && task.state !== "PLANNED") return "not_ready";
 
+  // The plan is built from the requirements AND the chosen service + its details:
+  // a change to any of them produces a new plan version (new search and brief).
+  const snapshot = { ...req.data, _category: task.category, _details: task.category_details ?? null };
+
   const { data: active } = await supabase
     .from("task_plans")
     .select("id, version, requirements")
     .eq("task_id", taskId)
     .eq("status", "active")
     .maybeSingle();
-  if (active && stableJson(active.requirements) === stableJson(req.data)) {
+  if (active && stableJson(active.requirements) === stableJson(snapshot)) {
     if (task.state === "UNDERSTANDING") {
       await transitionTask({ taskId, userId, from: "UNDERSTANDING", to: "PLANNED", actor: "system", type: "plan_ready" });
     }
@@ -81,7 +85,7 @@ export async function ensurePlan(userId: string, taskId: string): Promise<PlanOu
 
   const { data: plan, error: planErr } = await admin
     .from("task_plans")
-    .insert({ task_id: taskId, user_id: userId, version, template: draft.template, requirements: req.data as unknown as Json })
+    .insert({ task_id: taskId, user_id: userId, version, template: draft.template, requirements: snapshot as unknown as Json })
     .select("id")
     .single();
   if (planErr || !plan) {
@@ -151,4 +155,31 @@ export async function ensurePlan(userId: string, taskId: string): Promise<PlanOu
   });
 
   return first ? "created" : "updated";
+}
+
+/**
+ * Search the directory again (e.g. after new providers were listed). Resets
+ * the plan's search and comparison steps and re-runs them through the
+ * execution engine (audited). Only while the task is PLANNED.
+ */
+export async function refreshDiscovery(userId: string, taskId: string): Promise<{ ok: boolean; message?: string }> {
+  const supabase = await createSupabaseServerClient();
+  const { data: task } = await supabase.from("tasks").select("id, state").eq("id", taskId).maybeSingle();
+  if (!task) return { ok: false, message: "We couldn't find that task." };
+  if (task.state !== "PLANNED") return { ok: false, message: "You can search again while the plan is open." };
+  const { data: plan } = await supabase.from("task_plans").select("id").eq("task_id", taskId).eq("status", "active").maybeSingle();
+  if (!plan) return { ok: false, message: "This task has no plan yet." };
+
+  const admin = systemWriter();
+  const { error } = await admin
+    .from("task_steps")
+    .update({ status: "pending", result: null })
+    .eq("plan_id", plan.id)
+    .eq("user_id", userId)
+    .in("kind", ["find_providers", "compare_options"])
+    .in("status", ["done", "failed"]);
+  if (error) return { ok: false, message: "Couldn't search again. Please try later." };
+  await admin.from("task_events").insert({ task_id: taskId, user_id: userId, type: "discovery_refreshed", actor: "user" });
+  await runAutoSteps(userId, plan.id);
+  return { ok: true };
 }

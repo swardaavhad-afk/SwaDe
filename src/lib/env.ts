@@ -20,6 +20,10 @@ const publicSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: optionalString.pipe(z.string().url().optional()),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: optionalString,
   NEXT_PUBLIC_CONTACT_EMAIL: optionalString.pipe(z.string().email().optional()),
+  // Map tiles (Leaflet). Default: OpenStreetMap's standard tiles, fine for a
+  // low-traffic pilot under its usage policy; switch to a provider for scale.
+  NEXT_PUBLIC_MAP_TILE_URL: optionalString,
+  NEXT_PUBLIC_MAP_ATTRIBUTION: optionalString,
 });
 
 const serverSchema = z.object({
@@ -52,6 +56,8 @@ export const publicEnv: PublicEnv = publicSchema.parse({
   NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   NEXT_PUBLIC_CONTACT_EMAIL: process.env.NEXT_PUBLIC_CONTACT_EMAIL,
+  NEXT_PUBLIC_MAP_TILE_URL: process.env.NEXT_PUBLIC_MAP_TILE_URL,
+  NEXT_PUBLIC_MAP_ATTRIBUTION: process.env.NEXT_PUBLIC_MAP_ATTRIBUTION,
 });
 
 let cachedServerEnv: ServerEnv | null = null;

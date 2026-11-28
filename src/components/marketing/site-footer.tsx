@@ -18,6 +18,7 @@ const GROUPS = [
       { href: "/about", label: "About" },
       { href: "/contact", label: "Contact" },
       { href: "/careers", label: "Careers" },
+      { href: "/providers/join", label: "List your business" },
     ],
   },
   {

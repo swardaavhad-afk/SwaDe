@@ -1,5 +1,5 @@
 import "server-only";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 import { isAccountsAvailable } from "@/lib/integrations";
@@ -57,4 +57,15 @@ export async function requireOnboardedUser(nextPath = "/app") {
   }
   if (!profile.onboarded_at) redirect("/onboarding");
   return { user, profile };
+}
+
+/**
+ * SwaDe staff (operators and admins). Roles can only be changed in the
+ * database (users have no grant on profiles.role), never from the app.
+ * Non-staff get a 404 so staff pages aren't advertised.
+ */
+export async function requireStaff(nextPath = "/ops") {
+  const { user, profile } = await requireOnboardedUser(nextPath);
+  if (profile.role !== "operator" && profile.role !== "admin") notFound();
+  return { user, profile, role: profile.role as "operator" | "admin" };
 }

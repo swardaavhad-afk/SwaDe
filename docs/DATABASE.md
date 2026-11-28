@@ -8,6 +8,8 @@
 | `20261128170000_ai_engine.sql` | `tasks.requirements`, `tasks.requirements_complete`, table `ai_usage` (server-only) | ✅ 2026-11-28 |
 | `20261128190000_task_plans.sql` | enums `plan_status`, `execution_mode`, `step_availability`, `step_status`. Tables `task_plans`, `task_steps`. One-active-plan index, owner-consistency triggers, capability/approval CHECK constraints, RLS (owner read) | ✅ 2026-11-28 |
 | `20261128210000_execution_and_approvals.sql` | Transition `AWAITING_APPROVAL → PLANNED`. Enum `approval_status`. Tables `task_approvals` (guard trigger: start pending, immutable scope, forward-only status, no approval after expiry, decided_at/consumed_at; one pending per step) and `tool_runs` (append-only). RLS owner read | ✅ 2026-11-28 |
+| `20261128230000_provider_directory.sql` | Enums `listing_status`, `verification_status`, `provider_source`, `demand_status`. Catalog `service_categories` (16 seeded, 12 active, `request_fields` jsonb) and `service_subcategories`. `service_areas` (seed: Amrutdham). `providers` (+ languages, years, hours), `provider_services` (FK category), `provider_subcategories`, `provider_areas`, `provider_events` (append-only). `tasks.category_details`. `service_demand`. RLS: catalog readable; listed providers' non-contact columns only; demand owner-readable, server-written. **Nearby discovery:** PostGIS, area centers, provider base location / service radius / scheduling / explicit availability (guard trigger), task service location (deleted on close), `search_nearby_providers()` | ✅ 2026-11-28 |
+| `20261129100000_provider_events_actor_erasure.sql` | `provider_events_append_only()`: the only allowed update is `actor_user_id → null` (account deletion via `on delete set null`); everything else stays blocked. Fixes: staff/provider accounts with history events couldn't be deleted | ✅ 2026-11-28 |
 
 **How to apply:** Supabase Dashboard → SQL Editor → paste the file → Run. (Or, once the Supabase CLI is linked: `npx supabase db push`.)
 Applied migrations are never edited. Changes go in a new file.
@@ -28,6 +30,26 @@ Applied migrations are never edited. Changes go in a new file.
 | `user_preferences` | `user_id` (cascade), `location_label`, `city`, `latitude/longitude` (CHECK: only with `location_consented_at`), `allow_medium_risk_without_prompt`, `memory_enabled` | Owner select and update only. Column-level update grant |
 
 Rows for both tables are created by the `on_auth_user_created` trigger (`security definer`, empty `search_path`). Checked by `npm run test:rls` (13 checks).
+
+## Phase 7 tables (catalog + provider directory)
+| Table | Purpose | RLS / grants |
+| --- | --- | --- |
+| `service_categories` | Category id (slug), label, description, `request_fields` (jsonb array of `{key,label,type:text\|number\|select,…}`), active, sort | Signed-in read. No user writes (admin via server) |
+| `service_subcategories` | Specialities per category (slug, label, active) | Signed-in read |
+| `service_areas` | Locality + city + state (unique). Seed `nashik-amrutdham` | Signed-in read of active areas |
+| `providers` | Public: name, description, provider-stated languages / years / hours, source, statuses. **Private:** contact name, phone (unique), email, source note, consent_at (required), owner, created_by | Listed rows, non-contact columns only (column grants) |
+| `provider_services` | Provider × category (FK) + provider-stated charges | Listed providers only |
+| `provider_subcategories` | Provider × speciality | Listed providers only |
+| `provider_areas` | Provider × area | Listed providers only |
+| `provider_events` | Append-only audit | Server only |
+| `service_demand` | Unmet demand: user, task (unique), category, area text/area, status `open → recruiting → fulfilled → closed` | Owner read. Server-written. Owner must match the task |
+| `tasks.category_details` | Validated values for the category's request fields | (tasks RLS) |
+| `service_areas.center_lat/lng`, `center` (generated geography), `radius_km`, `center_source` | Approximate area center for distance matching and the area fallback. Seed: OSM Nominatim reference point (ODbL) | Signed-in read |
+| `providers.base_lat/lng`, `base_location` (generated), `service_radius_km` (0.5–50), `accepts_scheduling`, `available_until`, `availability_confirmed_at/by` | Private base location and reach. "Available now" ≤ 8 h ahead, must say who confirmed (`provider`/`staff`), cleared on unlisting (trigger `providers_availability_guard`) | **Not granted** to customers. Exposed only via the RPC, rounded |
+| `tasks.service_lat/lng` (3 decimals), `location_source` (`device`/`map_pin`/`area`), `search_radius_km` (1–50) | The consented service location. Both-or-neither constraint. Nulled when the task closes (trigger `tasks_forget_location_on_close`) | Owner read (tasks RLS). Server-written |
+| RPC `search_nearby_providers(p_category, p_lat, p_lng, p_radius_km)` | Security definer, `search_path=''`. Listed providers only, no contact columns, distance rounded 0.1 km, position rounded 2 decimals, live availability only. Execute: `authenticated` only | — |
+
+Requires the **PostGIS** extension (`create extension if not exists postgis with schema extensions`, included in the migration).
 
 ## Phase 6 tables
 | Table | Purpose | RLS / grants |
