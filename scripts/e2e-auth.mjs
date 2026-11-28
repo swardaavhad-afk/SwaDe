@@ -46,7 +46,14 @@ const expect = (cond, msg) => {
 };
 const shot = async (n) => SHOTS && page.screenshot(`${SHOTS}/${n}.png`);
 async function signOut() {
-  await page.waitFor(`[...document.querySelectorAll('button')].some(b => b.innerText.includes('Sign out'))`, {
+  // On phones, Sign out lives in the slide-in menu.
+  await page.waitFor(
+    `document.querySelector('[aria-label="Open menu"]')?.offsetParent || [...document.querySelectorAll('button')].some(b => b.offsetParent && b.innerText.includes('Sign out'))`,
+    { label: "workspace loaded" },
+  );
+  const menu = await page.eval(`Boolean(document.querySelector('[aria-label="Open menu"]')?.offsetParent)`);
+  if (menu) await page.eval(`document.querySelector('[aria-label="Open menu"]').click()`);
+  await page.waitFor(`[...document.querySelectorAll('button')].some(b => b.offsetParent && b.innerText.includes('Sign out'))`, {
     label: "account menu (Sign out) to load",
   });
   await page.click("Sign out");
@@ -121,14 +128,18 @@ try {
     await page.fill("locationLabel", "Kothrud");
     await page.fill("city", "Pune");
     await page.click("Continue");
-    await page.waitFor(`location.pathname === '/app' && document.body.innerText.includes('Hello, Test')`, { label: "/app greeting" });
+    await page.waitFor(`location.pathname === '/app' && document.body.innerText.includes('What do you need done, Test')`, {
+      label: "/app greeting",
+    });
     const { data } = await admin.from("profiles").select("phone, onboarded_at").eq("id", userId).single();
     expect(data.phone === "+919876543210", `phone stored as ${data.phone}`);
     expect(data.onboarded_at, "onboarded_at not set");
   });
 
-  await step("/app shows the request typed before sign-up", async () => {
-    expect((await page.text()).includes("Find a plumber to fix a leaking tap"), "saved draft not shown");
+  await step("/app keeps the request typed before sign-up in the composer", async () => {
+    await page.waitFor(`document.querySelector('#new-task-request')?.value.includes('Find a plumber to fix a leaking tap')`, {
+      label: "draft prefilled in composer",
+    });
     await shot("04-app");
   });
 
@@ -191,7 +202,7 @@ try {
     const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
     if (error) throw new Error(error.message);
     await page.goto(`${BASE}/auth/confirm?token_hash=${data.properties.hashed_token}&type=magiclink&next=/app`);
-    await page.waitFor(`location.pathname === '/app' && document.body.innerText.includes('Hello')`, { label: "/app via magic link" });
+    await page.waitFor(`location.pathname === '/app' && document.querySelector('#new-task-request')`, { label: "/app via magic link" });
   });
 
   await step("magic-link request form validates input (no email sent)", async () => {

@@ -24,9 +24,20 @@ const publicSchema = z.object({
 
 const serverSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: optionalString,
-  AI_PROVIDER: z.enum(["anthropic", "openai", "none"]).optional().default("none"),
+  AI_PROVIDER: z.enum(["gemini", "anthropic", "openai", "none"]).optional().default("none"),
+  GEMINI_API_KEY: optionalString,
+  // "free" (default): Google may use content to improve products and humans may review it,
+  // so only test data should be sent. Switch to "paid" once billing is enabled on the project.
+  GEMINI_TIER: z.enum(["free", "paid"]).optional().default("free"),
   ANTHROPIC_API_KEY: optionalString,
   OPENAI_API_KEY: optionalString,
+  // Model routing (applies to the selected provider): a low-cost model for routine
+  // turns, a stronger one for escalation. Defaults are set per provider.
+  AI_MODEL_FAST: optionalString,
+  AI_MODEL_SMART: optionalString,
+  // Hard limits on AI calls (cost control and abuse protection).
+  AI_MAX_CALLS_PER_TASK: z.coerce.number().int().positive().optional().default(30),
+  AI_MAX_CALLS_PER_USER_PER_DAY: z.coerce.number().int().positive().optional().default(100),
   RAZORPAY_KEY_ID: optionalString,
   RAZORPAY_KEY_SECRET: optionalString,
   RESEND_API_KEY: optionalString,

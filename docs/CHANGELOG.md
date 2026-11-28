@@ -1,5 +1,52 @@
 # Changelog
 
+## 2026-11-28: Gemini provider + live verification of Phases 3–4
+
+### Added
+- Google Gemini provider (`src/server/ai/gemini.ts`, `gemini-helpers.ts`): `@google/genai` Interactions API, structured JSON output, `store: false`, timeouts, no SDK retries. Defaults `gemini-3.5-flash-lite` / `gemini-3.8-flash`.
+- `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_TIER`. Lazy adapter loading (Anthropic SDK only loaded when selected).
+- `redactForAi()`: phone numbers, emails, Aadhaar, PAN, cards and UPI IDs removed before any provider call.
+- `QuotaCooldown` circuit breakers for quota (429) and setup errors (401/403), with honest notices.
+
+### Changed
+- `getAiProvider()` is async (lazy import). `isAiAvailable()` excludes a provider paused after a setup error.
+- Free-tier AI calls are logged with cost 0.
+- Task actions invalidate the workspace layout so the sidebar updates.
+
+### Fixed
+- Stale sidebar after create/cancel. UI promising an assistant while the provider failed. Gemini error classification for subclassed errors. e2e scripts updated for the Phase 3 layout.
+
+### Verified
+- RLS 32/32, auth e2e 15/15, workspace e2e 12/12 at 390px and 1280px on the live project.
+
+## 2026-11-28: Phase 4 (AI conversation engine, code complete)
+
+### Added
+- `@anthropic-ai/sdk`. `src/server/ai/`: provider interface, Anthropic adapter (structured outputs via `beta.messages.parse` + zod, server-side refusal fallbacks, cached system prompt, typed error classification), registry, prompts, engine.
+- `src/domain/ai/`: turn schema, requirement merging, missing-field computation, transition planning, reply honesty guard, context builder, pricing (26 tests).
+- Migration `20261128170000_ai_engine.sql`: `tasks.requirements`, `tasks.requirements_complete`, `ai_usage`.
+- Env: `AI_MODEL_FAST`, `AI_MODEL_SMART`, `AI_MAX_CALLS_PER_TASK`, `AI_MAX_CALLS_PER_USER_PER_DAY`.
+- UI: AI replies labelled "SwaDe assistant (AI)", "What SwaDe knows" panel, AI-aware helper text, failure and limit notices.
+
+### Changed
+- Task service: the AI writes the first reply and replies to added details when configured. The rule-based reply is the fallback.
+- State changes moved to `src/server/tasks/transitions.ts` (shared by the task service and the engine).
+- Integration status: OpenAI reported as not implemented.
+
+## 2026-11-28: Phase 3 (customer workspace, code complete)
+
+### Added
+- Migration `20261128150000_tasks_and_messages.sql` (tasks, messages, events, transitions, enforcement trigger, RLS, grants).
+- System writer (`src/server/system/admin-client.ts`).
+- Task domain helpers: title derivation, intro message, SQL↔TS state parity test.
+- Workspace: sidebar, mobile drawer, new-task composer, task page, task list, not-found, error boundary.
+- `scripts/e2e-workspace.mjs`, task checks in `scripts/test-rls.mjs` (incl. account-deletion cascade).
+
+### Fixed during development
+- The append-only trigger on `task_events` blocked account-deletion cascades. It now blocks updates only.
+- The mobile nav read `usePathname()` outside Suspense, which broke prerendering of dynamic routes. It now closes on link click.
+- Clearing the draft on submit could remount the textarea before submission. The draft is now cleared on the task page.
+
 ## 2026-11-28: Phase 2 verified live
 
 ### Added

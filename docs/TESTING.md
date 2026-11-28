@@ -40,5 +40,38 @@
 
 Not covered automatically: delivery of real emails (depends on Supabase SMTP) and the browser geolocation button (needs a permission prompt). Check these manually.
 
+## Results: Phases 3–4 (code complete)
+| Check | Result |
+| --- | --- |
+| `vitest run` | ✅ 9 files, 93 tests. New: SQL↔TS state parity (2), task titles (4), intro message (3), AI domain (26: reply guard, merging, missing fields, transitions valid for actor `ai`, decideTurn, context budget, pricing, schema), integration status (3) |
+| `eslint`, `next build` | ✅ clean. `/app/tasks/[id]` partial prerender |
+| `npm run test:rls` | ✅ 15/15 (profiles + account-deletion cascade). 21 task checks **skipped**: migration not applied |
+| `npm run test:e2e-auth` | ⏳ not re-run: `/app` needs the Phase 3 tables (steps updated for the new `/app`) |
+| `npm run test:e2e-workspace` | ⏳ **not run**: needs the Phase 3 migration. Covers create, rule-based or AI first reply, add details, validation, emergency confirmation, cancel, list filters, other users' tasks, mobile drawer |
+| Live AI calls | ⏳ **not run**: no API key. The engine's orchestration (`engine.ts`) is untested until then. Its decision logic is unit-tested |
+
 ## Known failures
-None.
+None known. Phases 3–4 are unverified against the live database.
+
+## Results: Gemini provider + live verification of Phases 3–4 (2026-11-28)
+All three migrations are applied. Run against the live Supabase project and a production build (`next start`).
+
+| Check | Result |
+| --- | --- |
+| `vitest run` | ✅ 11 files, 118 tests. New: redaction (11) and circuit breaker (1), Gemini schema conversion and error mapping (13), provider selection (2) |
+| `eslint`, `next build` | ✅ clean |
+| Client bundle scan (`.next/static`) | ✅ no API keys, key names, `@google/genai`, Google/Anthropic endpoints, or service-role references |
+| `npm run test:rls` | ✅ **32/32** incl. 19 task checks: forged assistant messages, chosen initial state, direct state change, event writes/edits/deletes, invalid transitions (even for the system writer), reopening, posting on closed tasks, cross-user access, account-deletion cascade |
+| `npm run test:e2e-auth` (390px) | ✅ 15/15. Sign-out now opens the mobile menu (Phase 3 layout) |
+| `npm run test:e2e-workspace` 390px and 1280px | ✅ 12/12 each. Mode: AI configured but unavailable → honest fallback. Includes new checks that the sidebar updates after create and cancel |
+| Live Gemini call | ❌ **HTTP 403 from Google**: "The Gemini API free tier is not available for this project." The adapter mapped it to a setup error, the engine paused AI and posted the "assistant isn't available" notice, and the task got the rule-based reply |
+
+### Bugs found and fixed in this round
+- Sidebar stayed stale after creating or cancelling a task (layout reused after the action's redirect). Fixed with `revalidatePath("/app", "layout")` and covered by e2e.
+- The UI said "its AI assistant asks for any missing details" while the provider was failing. Availability now excludes a provider paused after a setup error.
+- The Gemini error classifier missed subclassed SDK errors (inherited `name`). It now checks the class name too.
+- e2e tests assumed the Phase 2 header (sign-out) and non-streamed sidebars. Updated for the Phase 3 layout.
+
+### Not verified
+- A successful live AI reply (blocked by the Gemini project eligibility).
+- The sign-in journey at desktop width (the script is fixed at 390px).

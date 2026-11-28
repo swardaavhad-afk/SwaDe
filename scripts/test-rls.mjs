@@ -95,10 +95,102 @@ try {
   const anonClient = createClient(url, anon, { auth: { persistSession: false } });
   const { data: anonRows } = await anonClient.from("profiles").select("id");
   check("anonymous users read no profiles", !anonRows || anonRows.length === 0);
+
+  // ------------------------------------------------------------ tasks (Phase 3)
+  const { data: tasksTable, error: tasksTableErr } = await admin.from("tasks").select("id").limit(1);
+  if (tasksTableErr?.code === "PGRST205") {
+    console.log("SKIP  task checks: tasks migration not applied yet");
+  } else {
+    const { data: taskA, error: createErr } = await a.client
+      .from("tasks")
+      .insert({ user_id: a.id, title: "Fix tap", request_text: "Fix my tap" })
+      .select("id, state")
+      .single();
+    check("user can create own task, which starts CREATED", !createErr && taskA?.state === "CREATED", createErr?.message);
+
+    const { error: forgedStateErr } = await a.client
+      .from("tasks")
+      .insert({ user_id: a.id, title: "x", request_text: "x", state: "COMPLETED" });
+    check("user cannot create a task with a chosen state", Boolean(forgedStateErr), forgedStateErr?.code);
+
+    const { error: otherOwnerErr } = await a.client.from("tasks").insert({ user_id: b.id, title: "x", request_text: "x" });
+    check("user cannot create a task for someone else", Boolean(otherOwnerErr), otherOwnerErr?.code);
+
+    const { error: msgErr } = await a.client
+      .from("task_messages")
+      .insert({ task_id: taskA.id, user_id: a.id, role: "user", content: "It's the kitchen tap" });
+    check("user can post own message on own task", !msgErr, msgErr?.message);
+
+    const { error: forgedAssistantErr } = await a.client
+      .from("task_messages")
+      .insert({ task_id: taskA.id, user_id: a.id, role: "assistant", content: "Booking confirmed!" });
+    check("user cannot post messages as the assistant", Boolean(forgedAssistantErr), forgedAssistantErr?.code);
+
+    const { error: crossMsgErr } = await b.client
+      .from("task_messages")
+      .insert({ task_id: taskA.id, user_id: b.id, role: "user", content: "hi" });
+    check("user cannot post into another user's task", Boolean(crossMsgErr), crossMsgErr?.code);
+
+    const { data: bSeesTask } = await b.client.from("tasks").select("id").eq("id", taskA.id);
+    const { data: bSeesMsgs } = await b.client.from("task_messages").select("id").eq("task_id", taskA.id);
+    check("user cannot read another user's task or messages", bSeesTask?.length === 0 && bSeesMsgs?.length === 0);
+
+    await a.client.from("tasks").update({ state: "COMPLETED" }).eq("id", taskA.id);
+    const { data: stillCreated } = await admin.from("tasks").select("state").eq("id", taskA.id).single();
+    check("user cannot change task state directly", stillCreated.state === "CREATED");
+
+    const { error: evInsErr } = await a.client
+      .from("task_events")
+      .insert({ task_id: taskA.id, user_id: a.id, type: "x", actor: "user" });
+    check("user cannot write task events", Boolean(evInsErr), evInsErr?.code);
+
+    await a.client.from("tasks").delete().eq("id", taskA.id);
+    const { data: notDeleted } = await admin.from("tasks").select("id").eq("id", taskA.id).maybeSingle();
+    check("user cannot delete tasks", Boolean(notDeleted));
+
+    const { error: jumpErr } = await admin.from("tasks").update({ state: "COMPLETED" }).eq("id", taskA.id);
+    check("database rejects invalid transitions even for the system writer", jumpErr?.code === "23514", jumpErr?.code);
+
+    const { data: cancelled, error: cancelErr } = await admin
+      .from("tasks")
+      .update({ state: "CANCELLED" })
+      .eq("id", taskA.id)
+      .select("state, closed_at")
+      .single();
+    check("valid transition succeeds and sets closed_at", !cancelErr && cancelled?.closed_at !== null, cancelErr?.code);
+
+    const { error: closedMsgErr } = await a.client
+      .from("task_messages")
+      .insert({ task_id: taskA.id, user_id: a.id, role: "user", content: "still there?" });
+    check("users cannot post on closed tasks", Boolean(closedMsgErr), closedMsgErr?.code);
+
+    const { error: reopenErr } = await admin.from("tasks").update({ state: "UNDERSTANDING" }).eq("id", taskA.id);
+    check("closed tasks cannot be reopened", Boolean(reopenErr), reopenErr?.code);
+
+    const { data: ev } = await admin
+      .from("task_events")
+      .insert({ task_id: taskA.id, user_id: a.id, type: "test", actor: "system" })
+      .select("id")
+      .single();
+    const { error: evUpdErr } = await admin.from("task_events").update({ type: "tampered" }).eq("id", ev.id);
+    check("task events are append-only (even for the system writer)", Boolean(evUpdErr), evUpdErr?.code);
+
+    const { error: evDelErr } = await a.client.from("task_events").delete().eq("id", ev.id);
+    const { data: evStill } = await admin.from("task_events").select("id").eq("id", ev.id).maybeSingle();
+    check("users cannot delete task events", Boolean(evStill), evDelErr?.code);
+
+    const { data: anonTasks } = await anonClient.from("tasks").select("id");
+    check("anonymous users read no tasks", !anonTasks || anonTasks.length === 0);
+    void tasksTable;
+  }
 } catch (e) {
   check("test setup", false, e instanceof Error ? e.message : String(e));
 } finally {
-  for (const u of [a, b]) if (u) await admin.auth.admin.deleteUser(u.id);
+  for (const u of [a, b]) {
+    if (!u) continue;
+    const { error } = await admin.auth.admin.deleteUser(u.id);
+    check(`account deletion cascades cleanly (user ${u === a ? "A" : "B"})`, !error, error?.message);
+  }
 }
 
 const failed = results.filter((r) => !r.ok).length;

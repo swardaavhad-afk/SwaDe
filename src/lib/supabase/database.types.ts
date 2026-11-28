@@ -3,8 +3,13 @@
  * Supabase CLI is set up; then regenerate with:
  *   npx supabase gen types typescript --project-id <ref> > src/lib/supabase/database.types.ts
  */
+import type { TaskActor, TaskState } from "@/domain/tasks/states";
+
 export type UserRole = "customer" | "operator" | "admin" | "provider";
 export type PreferredLanguage = "en" | "hi";
+export type MessageRole = "user" | "assistant" | "system";
+// Supabase's JSON type.
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export interface Database {
   public: {
@@ -54,12 +59,134 @@ export interface Database {
         };
         Relationships: [];
       };
+      tasks: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          request_text: string;
+          state: TaskState;
+          intent: string | null;
+          category: string | null;
+          quick_read: Json | null;
+          requirements: Json | null;
+          requirements_complete: boolean;
+          closed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          title: string;
+          request_text: string;
+          // System writer only (service role):
+          intent?: string | null;
+          category?: string | null;
+          quick_read?: Json | null;
+        };
+        Update: {
+          title?: string;
+          state?: TaskState;
+          intent?: string | null;
+          category?: string | null;
+          quick_read?: Json | null;
+          requirements?: Json | null;
+          requirements_complete?: boolean;
+        };
+        Relationships: [];
+      };
+      task_messages: {
+        Row: {
+          id: string;
+          task_id: string;
+          user_id: string;
+          role: MessageRole;
+          content: string;
+          metadata: Json | null;
+          created_at: string;
+        };
+        Insert: {
+          task_id: string;
+          user_id: string;
+          role: MessageRole;
+          content: string;
+          metadata?: Json | null;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      task_events: {
+        Row: {
+          id: string;
+          task_id: string;
+          user_id: string;
+          type: string;
+          actor: TaskActor;
+          from_state: TaskState | null;
+          to_state: TaskState | null;
+          data: Json | null;
+          created_at: string;
+        };
+        Insert: {
+          task_id: string;
+          user_id: string;
+          type: string;
+          actor: TaskActor;
+          from_state?: TaskState | null;
+          to_state?: TaskState | null;
+          data?: Json | null;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      ai_usage: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          task_id: string | null;
+          provider: string;
+          model: string;
+          tier: "fast" | "smart";
+          purpose: string;
+          outcome: "ok" | "refusal" | "invalid_output" | "error" | "guarded";
+          error_code: string | null;
+          input_tokens: number;
+          output_tokens: number;
+          cache_read_tokens: number;
+          cache_write_tokens: number;
+          cost_usd_micros: number | null;
+          latency_ms: number | null;
+          created_at: string;
+        };
+        Insert: {
+          user_id?: string | null;
+          task_id?: string | null;
+          provider: string;
+          model: string;
+          tier: "fast" | "smart";
+          purpose: string;
+          outcome: "ok" | "refusal" | "invalid_output" | "error" | "guarded";
+          error_code?: string | null;
+          input_tokens?: number;
+          output_tokens?: number;
+          cache_read_tokens?: number;
+          cache_write_tokens?: number;
+          cost_usd_micros?: number | null;
+          latency_ms?: number | null;
+        };
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
     Enums: {
       user_role: UserRole;
       preferred_language: PreferredLanguage;
+      task_state: TaskState;
+      message_role: MessageRole;
+      task_actor: TaskActor;
     };
     CompositeTypes: Record<string, never>;
   };

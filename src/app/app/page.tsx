@@ -1,38 +1,44 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { SavedDraft } from "@/components/request/saved-draft";
-import { Badge } from "@/components/ui/badge";
-import { Container } from "@/components/ui/container";
+import { TaskComposer } from "@/components/workspace/task-composer";
+import { isAiAvailable } from "@/server/ai/registry";
 import { requireOnboardedUser } from "@/server/auth/dal";
 
-export const metadata: Metadata = { title: "Your workspace", robots: { index: false } };
+export const metadata: Metadata = { title: "New task", robots: { index: false } };
 
-export default function AppHome() {
+export default function NewTaskPage() {
   return (
-    <Container className="max-w-3xl space-y-6 py-10 sm:py-14">
-      <Suspense fallback={<div className="h-24 animate-pulse rounded-2xl bg-surface-muted" />}>
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 py-10 sm:py-16">
+      <Suspense fallback={<div className="h-14 w-2/3 animate-pulse rounded-xl bg-surface-muted" />}>
         <Greeting />
       </Suspense>
-      <SavedDraft />
-      <section className="rounded-[1.5rem] bg-accent-soft p-6 ring-1 ring-accent/10 sm:p-8">
-        <Badge tone="amber">Being built</Badge>
-        <h2 className="mt-3 text-lg font-semibold text-ink">Your task workspace is coming next</h2>
-        <p className="mt-2 leading-relaxed text-ink-muted">
-          Your account is set up. The next release adds the workspace where you&apos;ll describe tasks, answer
-          SwaDe&apos;s questions, compare options and track progress. Nothing has been requested on your behalf.
-        </p>
-      </section>
-    </Container>
+      <div className="mt-8">
+        <TaskComposer />
+      </div>
+      <Suspense fallback={null}>
+        <Footnote />
+      </Suspense>
+    </div>
   );
 }
 
 async function Greeting() {
   const { profile } = await requireOnboardedUser("/app");
-  const first = profile.full_name?.split(" ")[0] ?? "there";
+  const first = profile.full_name?.split(" ")[0];
   return (
-    <div>
-      <h1 className="font-display text-5xl text-ink">Hello, {first}.</h1>
-      <p className="mt-2 text-lg text-ink-muted">You&apos;re signed in to SwaDe.</p>
-    </div>
+    <h1 className="font-display text-4xl leading-tight text-ink sm:text-5xl">
+      {first ? `What do you need done, ${first}?` : "What do you need done?"}
+    </h1>
+  );
+}
+
+async function Footnote() {
+  await requireOnboardedUser("/app");
+  return (
+    <p className="mt-8 text-sm leading-relaxed text-ink-subtle">
+      {isAiAvailable()
+        ? "SwaDe saves each request as a task you can track, and its AI assistant asks for any missing details. During early access SwaDe doesn't contact providers or book anything. Nothing happens on your behalf without your approval."
+        : "SwaDe saves each request as a task you can track. During early access, SwaDe reads requests with simple rules and doesn't yet contact providers. Nothing happens on your behalf without your approval."}
+    </p>
   );
 }

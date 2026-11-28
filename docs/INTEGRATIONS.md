@@ -5,7 +5,7 @@ Runtime status is computed in `src/lib/integrations.ts`. Keep this table in sync
 | Capability | Provider (planned) | Status | Env vars | Phase |
 | --- | --- | --- | --- | --- |
 | Auth + DB + Storage + Realtime | Supabase (project `hhlsidbenfiqmhekmzgb`) | **Auth + DB live** (Storage/Realtime unused yet) | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server jobs only) | 2 |
-| AI | Anthropic (default) / OpenAI | Not implemented | `AI_PROVIDER`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | 4 |
+| AI | **Gemini (default for dev)**, Anthropic (optional), OpenAI (interface only) | Gemini: implemented, key configured, **project rejected for the free tier (403)**. Anthropic: implemented, no key. OpenAI: not implemented | `AI_PROVIDER=gemini\|anthropic\|none`, `GEMINI_API_KEY`, `GEMINI_TIER=free\|paid`, `ANTHROPIC_API_KEY`, optional `AI_MODEL_FAST`, `AI_MODEL_SMART`, `AI_MAX_CALLS_PER_TASK`, `AI_MAX_CALLS_PER_USER_PER_DAY` | 4 |
 | Payments | Razorpay (test mode first) | Not implemented | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` (+ webhook secret) | 12 |
 | Email | Resend (free tier) or Supabase SMTP | Not implemented | `RESEND_API_KEY` | 13 |
 | Push | Web Push (VAPID) | Not implemented | VAPID keys | 13 |
@@ -33,3 +33,19 @@ Both routes stay supported.
 ## Email delivery
 - Supabase's built-in sender delivers **only to members of your Supabase organisation** and only a few emails per hour. That's fine for founder testing.
 - Before real users: set up custom SMTP (Authentication → Emails → SMTP settings). Resend's free tier with a verified domain is the planned option.
+
+## AI (Anthropic)
+- Official SDK `@anthropic-ai/sdk`. Messages API with structured outputs (`output_config.format`), server-side refusal fallbacks (`server-side-fallback-2026-07-01`, `fallbacks: "default"`) on models that support it, and a cached system prompt.
+- Per-call usage and estimated cost are logged in `ai_usage`. Prices in `src/domain/ai/pricing.ts` are indicative (from the API reference, 2026-11-03).
+- Without a key, AI is off and the workspace uses rule-based replies. Nothing pretends the assistant answered.
+- Setup: create a key at console.anthropic.com, **set a monthly spend limit**, then put `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY=...` in `.env.local` (and later in Vercel env vars). Restart the server.
+
+## AI (Google Gemini)
+- Official SDK `@google/genai` (3.6.1), Interactions API (`ai.interactions.create`), the style Google's current docs use.
+- Request: `system_instruction`, multi-turn `input` steps, `response_format: { type: "text", mime_type: "application/json", schema }` generated from the engine's zod schema with `z.toJSONSchema`, `generation_config.max_output_tokens`, `store: false`, `automatic_continuation: false`. Options: `timeout_ms: 20000`, `retries: { strategy: "none" }`.
+- The response is parsed and re-validated with zod. Status `incomplete` → truncated, empty output → treated as a refusal, HTTP 429 → quota (circuit breaker), 401/403 → setup error (circuit breaker), 5xx/timeouts → one escalation to the smart model.
+- Models (Google docs, checked 2026-11-28; "Stable" with "Free of charge" on the pricing page): `gemini-3.5-flash-lite` (fast), `gemini-3.8-flash` (smart). Avoid `gemini-2.5-flash` / `gemini-2.5-pro`: they reroute to other models from 2026-12-01.
+- Free-tier rate limits aren't published as a fixed table. See https://aistudio.google.com/rate-limit. Limits apply per project, and daily quotas reset at midnight Pacific.
+- **Free-tier data terms:** Google may use prompts and responses to improve its products, and human reviewers may read them. "Do not submit sensitive, confidential, or personal information to the Unpaid Services." Free tier = development with test data only. In the EEA, Switzerland and the UK only paid services may be offered to users.
+- **Eligibility:** decided per Google Cloud project. If Google returns "free tier is not available for this project", verify the project at https://aistudio.google.com/projects ("Verify project", QR scan with a phone), use a new AI Studio project and verify it, or enable billing (`GEMINI_TIER=paid`). A new key in the same project doesn't help.
+- Cost logging: free-tier calls are logged in `ai_usage` with cost 0. On the paid tier, cost is recorded as unknown (null) until Gemini prices are added to `src/domain/ai/pricing.ts`.

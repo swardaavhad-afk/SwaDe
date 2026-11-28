@@ -2,7 +2,7 @@
 
 **You ask. We make it happen.** An AI-powered task execution and orchestration platform, starting in India.
 
-> Status: early development. Phases 0–2 complete (public site, accounts and onboarding verified live).
+> Status: early development. Phases 0–3 verified live. Phase 4 (AI assistant, Gemini or Anthropic) is built; a live AI reply awaits an eligible Gemini project.
 > The AI engine and task execution are not built yet. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## Quick start
@@ -25,6 +25,7 @@ npm run dev                  # http://localhost:3000
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:rls` | RLS integration test against Supabase (needs service-role key) |
 | `npm run test:e2e-auth` | Browser auth journey (needs a running server + service-role key) |
+| `npm run test:e2e-workspace` | Browser workspace journey (`WIDTH=1280` for desktop) |
 | `node scripts/screenshot.mjs <url> <out.png> [w] [h]` | Responsive screenshot using local Chrome |
 
 ## Documentation

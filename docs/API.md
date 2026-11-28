@@ -13,6 +13,16 @@
 
 All `next` values pass through `safeNextPath()` (same-site paths only). Email links are built from `NEXT_PUBLIC_SITE_URL`, never the Host header.
 
+## Tasks (Phase 3–4)
+| Entry point | Type | Input (zod) | Result |
+| --- | --- | --- | --- |
+| `createTaskAction` | Server action (onboarded user) | `request` (`requestTextSchema`), `notEmergency` | `emergency` (needs confirmation) or `error`, or redirect `/app/tasks/:id`. 20/h. Writes the task + user message (user client). Quick read, event and first reply (AI or rules) go through the system writer |
+| `addMessageAction` | Server action | `taskId` (uuid), `content` 1–2000 | `sent` or `error`. 60/h. Rejected on closed tasks. Triggers an AI turn when AI is configured |
+| `cancelTaskAction` | Server action | `taskId` | `sent` or `error`. Validated by `checkTransition` (user), compare-and-set on state, event + system message |
+| `runAssistantTurn` (internal) | Server function | userId, taskId | `replied`, `unavailable`, `limit_task`, `limit_user`, `failed` or `skipped`. Never throws for AI errors |
+
+Reads (`listMyTasks`, `getMyTask`) use the RLS client. Unknown, malformed or foreign ids → `notFound()`.
+
 ## Conventions (applies from Phase 2)
 - Mutations use **Server Actions** for UI flows and **Route Handlers** (`src/app/api/**/route.ts`) for webhooks and external callers.
 - Every entry point: (1) authenticate via the DAL, (2) authorise (ownership/role), (3) validate input with zod, (4) call a domain/service function, (5) return a typed result.

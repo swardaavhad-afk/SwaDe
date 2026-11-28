@@ -21,7 +21,15 @@ and any affected docs (ARCHITECTURE, DATABASE, API, SECURITY, TESTING, INTEGRATI
 - Consequential actions need explicit user approval (`src/domain/approvals/risk.ts`).
 - Task state changes go through `checkTransition` (`src/domain/tasks/state-machine.ts`).
 - The AI never gets unrestricted DB access; it proposes structured plans and calls registered tools.
-- Server-side validation (zod) and authorisation on every entry point; never bypass RLS.
+- Server-side validation (zod) and authorisation on every entry point; never bypass RLS for reads.
+- The service-role key is used ONLY via `systemWriter()` (`src/server/system/admin-client.ts`) to write
+  system-authored records (assistant/system messages, task state changes, events, AI usage) AFTER the DAL
+  authenticated the user and an RLS-scoped read confirmed ownership. Never to read on a user's behalf.
+- AI output is untrusted: the model extracts and drafts; code decides missing fields, state changes and
+  whether a reply is shown (`src/domain/ai/`). Replies pass the honesty guard.
+- AI providers sit behind `src/server/ai/provider.ts` (Gemini + Anthropic adapters, lazily loaded by
+  `registry.ts`, selected by `AI_PROVIDER`). Everything sent to a provider passes `redactForAi()`.
+  Never send real user data to Gemini's free tier (its terms allow product use and human review).
 - No secrets in code; all config via env (`src/lib/env.ts`). Integrations report honest status (`src/lib/integrations.ts`).
 - Budget-conscious: free tiers, no unnecessary API calls or dependencies.
 - Don't claim tests passed unless they were run.
@@ -31,6 +39,12 @@ and any affected docs (ARCHITECTURE, DATABASE, API, SECURITY, TESTING, INTEGRATI
 - Middleware is called `proxy.ts` in Next 16.
 - Bundled docs: `node_modules/next/dist/docs/`.
 
+## Database migrations
+Applied by the founder in Supabase → SQL Editor (no DB credentials in this environment). Check which are
+applied in `docs/DATABASE.md` before relying on a table. Never edit an applied migration.
+
 ## Commands
 - `npm run dev`: dev server · `npm run build`: production build · `npm run check`: typecheck + lint + tests
 - `node scripts/screenshot.mjs <url> <out.png> [w] [h] [full] [js]`: responsive screenshot via local Chrome
+- `npm run test:rls`: database isolation tests (live project) · `npm run test:e2e-auth` / `npm run test:e2e-workspace`:
+  browser journeys (need `npm start` running)

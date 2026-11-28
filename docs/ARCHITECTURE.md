@@ -41,7 +41,15 @@ External (via adapters, each optional): AI provider · Razorpay · email · maps
 - Next.js Server Actions and Route Handlers are the application API. Critical logic lives in server modules, never only in client components.
 - Supabase is called with the user's session (anon key + JWT) so **RLS always applies**. The service-role key is reserved for trusted background jobs and admin scripts. It is never used on a user request path.
 
-## AI architecture (Phase 4)
+## Data-write trust model (Phase 3+)
+| Writer | Client | Writes |
+| --- | --- | --- |
+| User | `createSupabaseServerClient()` (anon key + session, RLS) | own task insert (always `CREATED`), own `user` messages, profile and preferences columns |
+| System | `systemWriter()` (service role, server-only) | assistant/system messages, task state + classification + requirements, task events, AI usage |
+
+The system writer is used only after the DAL authenticated the user and an RLS-scoped read confirmed ownership. The DB trigger enforces state transitions for both writers.
+
+## AI architecture (Phase 4, implemented)
 ```
 user message ─► quickRead() (rules, free) ─► router picks model tier
                                       ├─ small model: extraction / clarification
@@ -49,7 +57,15 @@ user message ─► quickRead() (rules, free) ─► router picks model tier
              ─► provider adapter (Anthropic | OpenAI) ─► zod-validated structured output
              ─► task service applies changes via state machine
 ```
-- `AiProvider` interface: `generateStructured<T>(schema, messages, opts)`. Adapters per vendor are chosen by `AI_PROVIDER`.
+- `AiProvider` interface (`src/server/ai/provider.ts`): `generateStructured<T>({tier, system, turns, schema, maxOutputTokens})`, returning a typed result (`ok`/`code`/`retryable`/`meta` incl. `billing`). Adapters:
+  - **Gemini** (`gemini.ts`, `@google/genai` Interactions API, JSON-schema output re-validated with zod, `store: false`). Defaults: `gemini-3.5-flash-lite` (fast) and `gemini-3.8-flash` (smart).
+  - **Anthropic** (`anthropic.ts`, `beta.messages.parse` + `betaZodOutputFormat`, refusal fallbacks, cached system prompt). Defaults: `claude-haiku-5-5` and `claude-opus-5-5`.
+  - OpenAI: interface only.
+- `registry.ts` selects by `AI_PROVIDER` and loads the adapter with a dynamic `import()`, so the unused vendor SDK is never loaded. `isAiAvailable()` = configured and not paused after a setup error.
+- Routing: fast tier first, one escalation to smart on retryable failure (invalid output, truncation, timeout, 5xx, 429 on the fast model). Refusals and setup errors are not retried.
+- Circuit breakers (`QuotaCooldown`): quota 429 → pause 1→15 min with backoff. 401/403 → pause 5→30 min. While paused, replies fall back to rules and the UI doesn't promise an assistant.
+- Engine (`src/server/ai/engine.ts`): circuit breaker → limits → context (redacted) (this task's messages, newest within 12k chars, plus a factual state summary) → model → `decideTurn()` (pure, `src/domain/ai/turn-outcome.ts`) → honesty guard → system-writer writes → state changes via `transitionPath()`.
+- The model never decides missing fields, state changes or closure. "Unsupported" by the model keeps the task open with an explanation. Only the deterministic disallowed list closes tasks.
 - Outputs are always parsed against zod schemas. Invalid output means a retry (bounded), then a `FAILED` / `REQUIRES_HUMAN` transition.
 - Usage (tokens, model, cost estimate, task id) is logged per call (`ai_usage` table).
 - Untrusted content (user text, files, provider data, web pages) goes into delimited data sections. It never becomes system instructions.

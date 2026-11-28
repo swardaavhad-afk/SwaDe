@@ -10,7 +10,9 @@ Figures are indicative. Check each vendor's current pricing before committing. P
 | Vercel hosting | Pro | Paid | ~US$20 per member | **Required for commercial production** |
 | Supabase | Free (pauses after inactivity, limited DB/storage) | Free | ₹0 | Phases 2–17 dev |
 | Supabase | Pro | Paid | ~US$25 + usage | **Required for production** (backups, no pausing) |
-| AI (Anthropic/OpenAI) | Pay-as-you-go | Paid, usage | Depends on volume. Kept low with rules pre-classification, small models for extraction, token caps | Phase 4+ |
+| AI (Gemini) | Free tier | Free (development, test data only) | ₹0 | Phase 4 dev (project must be eligible) |
+| AI (Gemini) | Paid tier | Paid, usage | Small (Flash-Lite pricing). Set a budget alert on the Cloud Billing account | **Required before real users** if staying on Gemini |
+| AI (Anthropic) | Pay-as-you-go | Paid, usage | Routine turns on Haiku 5.5 (~$0.10 in / $0.50 out per 1M tokens). A typical turn is ~2–3k input + ~300 output tokens, roughly $0.0004 per turn. Escalations to Opus 5.5 cost ~40× more and are rare. Capped by 30 calls/task and 100 calls/user/day. Actual spend per call is in `ai_usage` | Phase 4+ |
 | Razorpay | Test mode | Sandbox, free | ₹0 | Phase 12 |
 | Razorpay | Live | Paid, per transaction (~2% typical) | Per transaction | Production payments (needs KYC) |
 | Email (Resend) | Free tier | Free | ₹0 | Phase 13 |

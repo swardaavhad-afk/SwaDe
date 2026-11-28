@@ -12,9 +12,12 @@
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run lint && npm run test",
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
-    "test:e2e-auth": "node --env-file=.env.local scripts/e2e-auth.mjs"
+    "test:e2e-auth": "node --env-file=.env.local scripts/e2e-auth.mjs",
+    "test:e2e-workspace": "node --env-file=.env.local scripts/e2e-workspace.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@google/genai": "^3.6.1",
     "@hookform/resolvers": "^7.0.9",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",

@@ -6,61 +6,60 @@ _Last updated: 2026-11-28_
 
 | | |
 | --- | --- |
-| **Current phase** | Phase 2 (Authentication) **complete and verified live** → **next: Phase 3 (Customer workspace)** |
-| **Deployment** | Not deployed. Code on GitHub: `swardaavhad-afk/SwaDe` (`main`). |
-| **Live integrations** | Supabase project `hhlsidbenfiqmhekmzgb`: Auth + Postgres live, migration applied. Built-in email sender only (no custom SMTP). Everything else unconfigured. |
-| **Tests** | 55 unit tests ✅. RLS integration 13/13 ✅. Browser auth journey 15/15 ✅. Lint and build clean. |
+| **Current phase** | Phase 3 (Customer workspace) **verified live**. Phase 4 (AI engine) verified for everything except a successful live AI reply |
+| **Why not fully verified** | The configured Gemini key's Google Cloud project is **not eligible for the Gemini free tier** (HTTP 403 from Google). The fallback path is verified live |
+| **Deployment** | Not deployed. Code on GitHub `swardaavhad-afk/SwaDe` (`main`). Phase 3–4 work is uncommitted |
+| **Live integrations** | Supabase project `hhlsidbenfiqmhekmzgb`: Auth + Postgres live, **all three migrations applied**. AI: `AI_PROVIDER=gemini` with a key, but Google rejects the project for the free tier (403). Anthropic adapter available as an alternative (no key). Everything else unconfigured |
+| **Tests** | 118 unit ✅ · lint ✅ · build ✅ · RLS 32/32 ✅ · auth e2e 15/15 ✅ (390px) · workspace e2e 12/12 ✅ at 390px and 1280px (AI configured but unavailable → honest fallback) |
 
 ## Completed
 
 ### Phase 0: Inspection and architecture
-- Project was empty. Initialised Next.js 16.4 (App Router, TypeScript strict, Tailwind 4, ESLint), git, Vitest.
-- Documentation set in `docs/`, plus `CLAUDE.md` with session rules.
-- Domain core (pure, tested, ready for later phases):
-  - `src/domain/tasks/`: 17-state task machine with guarded transitions. Only the user can approve. The AI can't approve, resolve approvals or complete tasks. Completion needs evidence.
-  - `src/domain/approvals/risk.ts`: low/medium/high action-risk classification and `approvalCovers()` scope, expiry and amount checks.
-  - `src/domain/intents/`: intent and service-category catalogue, plus a deterministic quick-read classifier.
-  - `src/domain/requests/request-schema.ts`: shared zod schema for request text.
-  - `src/lib/env.ts`, `src/lib/integrations.ts`: optional env config and honest capability report.
+Next.js 16.4 + TS strict + Tailwind 4, docs, domain core (task state machine, risk and approvals, intents, quick-read classifier).
 
 ### Phase 1: Design system and public website
-- Design tokens (warm paper, charcoal ink, teal-green accent), Geist + Instrument Serif, the SwaDe mark (S-shaped route with a destination dot).
-- UI primitives: Button, Badge, Container, SectionHeading, Logo.
-- Homepage with all 12 sections: hero, how it works, examples, find and book, quotations, arrange, trust, execution modes, supported tasks, FAQ, CTA, footer.
-- **Working request composer**: validates, then carries the request (sessionStorage only) to `/start`. There it shows a rule-based quick read: intent, service, detected timing, location, budget and quantity, what SwaDe will ask, and emergency guidance. It says clearly that no AI ran and nothing was sent.
-- 7 example tasks and 3 "try this" use-case buttons, all entering the same flow.
-- Content pages: about, contact (env-driven email, no invented details), careers (honest "not hiring"), help, trust, privacy (draft), terms (draft).
-- 404, error boundary, PWA manifest and icons (192, 512, maskable, apple), robots, sitemap, baseline security headers.
-- Responsive checks at 390px and 1280–1440px. No horizontal overflow.
+Tokens, typography, logo, homepage (12 sections), working composer → `/start` quick read, content pages, PWA manifest and icons, security headers.
 
-### Phase 2: Authentication (verified live 2026-11-28)
-- `@supabase/ssr` server and browser clients. `src/proxy.ts` refreshes the session and redirects signed-out users away from `/app` and `/onboarding` (optimistic only).
-- Migration `supabase/migrations/20261128120000_profiles_and_preferences.sql`: `profiles`, `user_preferences`, sign-up trigger, RLS (owner-only), column-level grants so users can't change their `role`, coordinates allowed only with consent.
-- DAL (`src/server/auth/dal.ts`): `getSessionUser` (verified with the Auth server), `requireUser`, `requireOnboardedUser`.
-- Server actions: sign up, password sign-in, magic link, sign out, save onboarding/profile. All zod-validated, with generic errors (no account enumeration) and safe `next` redirects.
-- Pages: `/signup`, `/signin` (password or email link), `/auth/callback`, `/onboarding` (name, optional Indian mobile, language, area/city or opt-in approximate location rounded to ~1 km), `/app` (placeholder workspace + saved draft), `/app/settings`.
-- `/start` and the header show account actions only when accounts are available.
-- `/auth/confirm` (token-hash links) works across devices. `/auth/callback` (PKCE) handles default email templates.
+### Phase 2: Authentication (verified live)
+Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` token hash), onboarding, profiles and preferences with RLS, protected `/app`, settings. RLS 13/13 and auth e2e 15/15 against the live project.
 
-## In progress
-Nothing.
+### Phase 3: Customer workspace (verified live 2026-11-28)
+- Migration `20261128150000_tasks_and_messages.sql`: `tasks`, `task_messages`, `task_events` (append-only), `task_state_transitions` + trigger that enforces the state machine for every writer, RLS, column grants.
+- Workspace UI: sidebar (new task, active and closed tasks, settings, sign out), mobile drawer, new-task composer (keeps the pre-sign-in draft, examples, emergency confirmation), task page (thread, add details, timeline, cancel with confirmation, closed state), task list with filters, not-found, error boundary.
+- Task service: create (rate-limited, 20/h), add details (60/h), cancel. System writer for system-authored records.
+
+### Phase 4: AI conversation engine (verified except a live AI reply)
+- Provider-independent interface (`src/server/ai/provider.ts`). Anthropic adapter via the official SDK with structured outputs (zod), refusal fallbacks and a cached system prompt.
+- Model routing: fast tier `claude-haiku-5-5` by default, one escalation to the smart tier `claude-opus-5-5` on retryable failure. Both configurable.
+- Engine: per-task and per-user-per-day call limits, task-only context with a size budget, extraction of requirements, missing fields computed in code, one clarifying question at a time, state changes `CREATED → UNDERSTANDING → NEEDS_INFORMATION ↔ UNDERSTANDING`, honesty guard on replies, honest system notes on failure.
+- Migration `20261128170000_ai_engine.sql`: `tasks.requirements`, `tasks.requirements_complete`, `ai_usage` (tokens, cost, latency; no prompt text).
+- With AI off or failing, the workspace behaves exactly as Phase 3 (rule-based first reply) with an honest notice.
+
+### AI providers: Gemini added (2026-11-28)
+- `AI_PROVIDER=gemini` + `GEMINI_API_KEY`: Google Gemini adapter (`@google/genai` 3.6.1, Interactions API, JSON-schema structured output re-validated with zod, `store: false`, 20 s timeout, no SDK retries, no automatic continuation). Models verified against Google's docs as Stable with a free tier: `gemini-3.5-flash-lite` (fast) and `gemini-3.8-flash` (smart).
+- Anthropic remains an optional provider. Adapters load lazily, so the unused SDK is never loaded.
+- Circuit breakers: quota (429) pauses AI for 1→15 min with backoff. Setup errors (401/403) pause for 5→30 min. While paused, the UI stops promising an assistant and replies fall back to rules.
+- Data minimisation: phone numbers, emails, Aadhaar, PAN, card numbers and UPI IDs are redacted from everything sent to any provider.
+- The client bundle was scanned: no keys, key names, AI SDKs or provider endpoints.
 
 ## Blockers / needs from founder
-1. **Recommended (5 min):** switch the Supabase email templates to the cross-device link (see INTEGRATIONS.md → Email templates). Until then, email links must be opened in the same browser that requested them.
-2. **AI provider key** for Phase 4: Anthropic recommended (`AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`).
-3. **Contact inbox** address for `/contact` (`NEXT_PUBLIC_CONTACT_EMAIL`).
-4. **Legal review** of privacy and terms before collecting any personal data (DPDP Act 2023).
-5. Decision: **launch city / area** (affects provider sourcing in Phase 7).
+1. **Gemini project not eligible for the free tier.** Google returns: "The Gemini API free tier is not available for this project." Google's docs say eligibility is per Google Cloud project, and a new key in the same project won't fix it. Options:
+   - **Verify the project** (free): open https://aistudio.google.com/projects → "Verify project" → "Verify device" → scan the QR code with your phone (requires Owner/Editor). Or create a fresh project + key from AI Studio and verify it.
+   - **Or enable billing** on the project (paid tier; set a budget alert), then set `GEMINI_TIER=paid`.
+   - **Or** use Anthropic: `AI_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` (paid).
+2. **Before real users:** do not use Gemini's free tier with real requests. Its terms say content may be used to improve Google's products and reviewed by humans, and "Do not submit sensitive, confidential, or personal information to the Unpaid Services." Use `GEMINI_TIER=paid` (billing on) or Anthropic.
+3. Recommended: switch Supabase email templates to `/auth/confirm` (INTEGRATIONS.md).
+4. Before real users: custom SMTP, legal review of privacy and terms, launch area decision.
 
-## Known issues
-- No offline service worker yet; the PWA is installable but has no offline mode.
-- No dark mode (tokens are ready for it).
-- No CSP header yet (planned with nonces in Phase 17).
-- If sessionStorage is blocked (some private modes), the request doesn't carry to `/start` and the user retypes it.
-
-- Supabase's built-in email sender only delivers to your organisation's team members and is heavily rate-limited. Real users need custom SMTP (e.g. Resend free tier) before launch.
-- Account deletion isn't self-service yet (needs a server job with the service-role key). It's in the backlog.
-- The draft request shows on `/app` but can't become a task until Phases 3–5.
+## Known issues / limitations
+- No offline service worker. No dark mode. No CSP yet.
+- Attachments (photos/documents) and voice input are not implemented (backlog). No control is shown for them.
+- The assistant turn runs inside the server action, so the user waits a few seconds for a reply (spinner shown). Streaming is a later improvement.
+- Circuit breakers are in-memory per server instance (fine for one instance; a shared store is needed when scaling out).
+- The rule-based classifier titles "gas leak ... check it" as "Plumbing" because of the word "leak". Emergency handling is unaffected (the user must confirm it isn't an emergency), but the category is wrong.
+- Account deletion isn't self-service yet.
 
 ## Next action
-Phase 3: customer workspace (sidebar, new task composer, conversation, task lists, settings), with conversations persisted. Needs `conversations`/`messages` tables + RLS, and the Playwright or CDP e2e harness extended.
+1. Founder makes the Gemini project eligible (verify it, or enable billing). Then restart the server and run `npm run test:e2e-workspace`: it detects AI mode automatically. Review ~10 real conversations for honesty and question quality.
+2. Commit Phases 3–4 + Gemini (with founder approval).
+3. Phase 5: task engine (plans and steps from the requirements Phase 4 collects).

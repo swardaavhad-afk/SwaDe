@@ -38,3 +38,36 @@
 
 ## D10: Visual identity
 - Warm paper and charcoal with a single deep teal-green accent. Instrument Serif headlines for a human, editorial feel, which avoids the generic "AI startup" look. The logo is an S drawn as a route reaching a destination: request → outcome.
+
+## D11: Tasks carry their own conversation (no separate `conversations` table)
+- **Why:** SwaDe is task-centric: every conversation exists to get one task done. `task_messages` keyed by task keeps RLS and queries simple. A general chat can be added later if needed.
+
+## D12: System writer (service role) for system-authored records
+- **Decision:** Users write only their own task rows and `user` messages. Assistant/system messages, state changes and events are written by the server with the service role, after authentication and an RLS ownership check.
+- **Why:** Anything a user's JWT can write, the user can forge through the REST API. Trustworthy assistant messages and audit events need a credential the user doesn't hold. The DB trigger still enforces transitions for the service role.
+- **Replaces:** the earlier rule "never use the service role on a user request path", which was too broad.
+
+## D13: Database enforces the state machine
+- **Why:** Defence in depth. A bug or a compromised server path still can't jump `CREATED → COMPLETED` or reopen a closed task. A unit test keeps the SQL and TS transition tables identical.
+
+## D14: AI extracts and drafts, code decides
+- **Decision:** The model returns schema-validated JSON (intent, category, requirements, next question, reply). Code computes what's missing, the state changes and whether the reply is safe. The model can't close a task (a model "unsupported" keeps it open).
+- **Why:** Honest execution (§ 4.3) can't depend on model behaviour. It also makes the engine testable without API calls.
+
+## D15: Model routing: Haiku 5.5 first, Opus 5.5 on escalation
+- **Why:** The founder's budget constraint and § 33. Information gathering is routine, and Haiku 5.5 costs ~$0.10 / $0.50 per million tokens. One escalation to Opus 5.5 handles malformed or failed outputs. Both are configurable via env. To be revisited with an eval of real conversations (backlog 4.8).
+
+## D16: Requirements complete ≠ planned
+- **Decision:** When all required details are in, the task stays `UNDERSTANDING` with `requirements_complete = true`. It moves to `PLANNED` only when Phase 5 creates a real plan.
+- **Why:** `PLANNED` must mean a plan exists. The UI shows "All the details SwaDe needs are in."
+
+## D17: Gemini free tier for development, paid tier before launch
+- **Decision:** `AI_PROVIDER=gemini` is the development default. Anthropic stays an optional provider behind the same interface.
+- **Why:** The founder wants no AI spend during development. Google's free tier fits that.
+- **Constraint:** Google's terms for unpaid services allow product-improvement use and human review, and ask not to submit personal information. So the free tier is for test data only. Real users need `GEMINI_TIER=paid` (billing) or Anthropic. Redaction runs for every provider regardless.
+
+## D18: Gemini via the Interactions API
+- **Why:** It's what Google's current docs and SDK (3.6.1) recommend. The older `generateContent` JSON config is marked deprecated in favour of `response_format`. `store: false` keeps interactions off Google's storage.
+
+## D19: Circuit breakers instead of retry storms
+- **Why:** Retrying a 429 burns a small free quota and slows every request. A paused provider falls back to rule-based replies instantly, and the UI stops promising an assistant while it's paused.

@@ -7,7 +7,7 @@
 | User data (tasks, addresses, phone) | Cross-user access, operator over-access, leakage to providers | ✅ RLS owner-only on `profiles`/`user_preferences` (test written, not yet run live). ✅ column grants block role escalation. ⏳ least-privilege operator views. ⏳ share-on-selection only |
 | Money and commitments | Unauthorised payment or booking, AI acting without consent, replayed approvals | ✅ risk classification + `approvalCovers()` (scope, expiry, amount). ✅ state machine blocks non-user approval. ⏳ single-use approvals, idempotency keys |
 | Task integrity | False "completed" or "confirmed" states | ✅ completion requires evidence or user confirmation, and the AI can never complete. ⏳ `task_events` append-only audit |
-| AI layer | Prompt injection via user text, files, provider data. Tool misuse. Runaway calls | ⏳ untrusted data delimited, never instructions. ⏳ tool registry with zod schemas. ⏳ per-task tool and retry limits. ⏳ AI has no DB access |
+| AI layer | Prompt injection via user text, files, provider data. Tool misuse. Runaway calls. Overclaiming | ✅ AI has no DB access: it returns schema-validated JSON and code decides everything. ✅ context is this task only, and SwaDe context is labelled as facts, not instructions. ✅ honesty guard blocks claims of booking, payment, contact or completion, invented prices, links and phone numbers. ✅ per-task (30) and per-user daily (100) call limits and one escalation retry max. ✅ the model can't close or advance tasks beyond the information-gathering states. ⏳ tool registry (Phase 6) |
 | Accounts | Session theft, credential stuffing, open redirect, enumeration | ✅ Supabase Auth (PKCE, cookie sessions refreshed in `proxy.ts`). ✅ server-verified user (`getUser`) in the DAL. ✅ `safeNextPath`. ✅ generic sign-in/sign-up errors. ✅ email links from configured site URL. Supabase built-in auth rate limits. ⏳ CAPTCHA if abuse appears |
 | Uploads | Malware, oversized files, public exposure | ⏳ private buckets, signed URLs, MIME and size validation |
 | Secrets | Leakage into client bundle or git | ✅ `.env*` gitignored. ✅ server env only via `serverEnv()` (throws in browser). ✅ only `NEXT_PUBLIC_*` reach the client |
@@ -20,11 +20,17 @@
 - Emergency requests are detected and answered with 112 guidance. They're never queued as tasks.
 - Location: approximate coordinates are rounded to ~1 km in the browser and on the server, and stored only with a consent timestamp (DB constraint).
 - `proxy.ts` is an optimistic redirect only. Authorisation happens in the DAL and RLS.
-- The service-role key is used only by `scripts/test-rls.mjs` to create and delete test users. It's never used in app code.
+- **Service-role key (system writer):** used only through `systemWriter()` in `src/server/**`, to write system-authored records (assistant/system messages, task state, events, AI usage) after the DAL authenticated the user and an RLS-scoped read confirmed ownership. It is never used to read data for display. The DB trigger still enforces task transitions for it. Test scripts also use it to create and delete throwaway users.
+- Users can't forge assistant messages, change task state, write events or pick a task's initial state (RLS + column grants + triggers, covered by `test:rls`).
+- `ai_usage` stores no prompt or reply text.
+- **Data sent to AI providers** is limited to this task's messages (newest within 12k chars), a factual state summary and the user's saved area/city. Never names, emails or account data. `redactForAi()` strips phone numbers, emails, Aadhaar, PAN, card numbers and UPI IDs from every message first (unit-tested).
+- **Gemini free tier is development-only:** its terms permit product-improvement use and human review of content. Gemini interactions are sent with `store: false`.
+- AI keys are server-only (`serverEnv()`, `server-only` modules, lazy imports). A build scan of `.next/static` found no keys, key names, AI SDKs or provider endpoints.
 
-## Known limitations (Phase 1)
+## Known limitations
 - No CSP header yet.
-- No app-level rate limiting yet (Supabase Auth applies its own limits to auth endpoints).
+- Rate limits: tasks 20/h, user messages 60/h, AI calls 30/task and 100/user/day. These are DB-count based (no distributed limiter yet). Supabase Auth applies its own auth limits.
+- AI circuit breakers (quota 429, setup errors 401/403) are in-memory per server instance.
 - Privacy and terms are drafts and not legally reviewed.
 
 ## Checklist per phase

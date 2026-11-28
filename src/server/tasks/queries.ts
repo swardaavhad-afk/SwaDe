@@ -1,0 +1,46 @@
+import "server-only";
+import { cache } from "react";
+import { z } from "zod";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { Database } from "@/lib/supabase/database.types";
+
+/** Reads always use the user's RLS-scoped client. */
+
+export type TaskRow = Database["public"]["Tables"]["tasks"]["Row"];
+export type TaskListItem = Pick<TaskRow, "id" | "title" | "state" | "updated_at" | "created_at">;
+export type MessageRow = Database["public"]["Tables"]["task_messages"]["Row"];
+export type EventRow = Database["public"]["Tables"]["task_events"]["Row"];
+
+const uuid = z.uuid();
+
+export const listMyTasks = cache(async (): Promise<TaskListItem[]> => {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("tasks")
+    .select("id, title, state, updated_at, created_at")
+    .order("updated_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error(`listMyTasks failed: ${error.code}`);
+  return data;
+});
+
+export interface TaskDetail {
+  task: TaskRow;
+  messages: MessageRow[];
+  events: EventRow[];
+}
+
+/** Returns null for malformed ids, missing tasks and other users' tasks (RLS). */
+export const getMyTask = cache(async (taskId: string): Promise<TaskDetail | null> => {
+  if (!uuid.safeParse(taskId).success) return null;
+  const supabase = await createSupabaseServerClient();
+  const { data: task, error } = await supabase.from("tasks").select("*").eq("id", taskId).maybeSingle();
+  if (error) throw new Error(`getMyTask failed: ${error.code}`);
+  if (!task) return null;
+  const [messages, events] = await Promise.all([
+    supabase.from("task_messages").select("*").eq("task_id", taskId).order("created_at").limit(300),
+    supabase.from("task_events").select("*").eq("task_id", taskId).order("created_at").limit(300),
+  ]);
+  if (messages.error || events.error) throw new Error("getMyTask related rows failed");
+  return { task, messages: messages.data, events: events.data };
+});

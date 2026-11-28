@@ -31,10 +31,13 @@ export function computeIntegrations(pub: PublicEnv, srv: ServerEnv): Integration
     : pub.NEXT_PUBLIC_SUPABASE_URL && pub.NEXT_PUBLIC_SUPABASE_ANON_KEY
       ? "configured"
       : "not_configured";
-  const ai =
-    (srv.AI_PROVIDER === "anthropic" && srv.ANTHROPIC_API_KEY) || (srv.AI_PROVIDER === "openai" && srv.OPENAI_API_KEY)
-      ? "configured"
-      : "not_configured";
+  // Implemented adapters: Gemini (src/server/ai/gemini.ts) and Anthropic (anthropic.ts).
+  const ai: IntegrationStatus =
+    srv.AI_PROVIDER === "openai"
+      ? "not_implemented"
+      : (srv.AI_PROVIDER === "gemini" && srv.GEMINI_API_KEY) || (srv.AI_PROVIDER === "anthropic" && srv.ANTHROPIC_API_KEY)
+        ? "configured"
+        : "not_configured";
   return {
     auth: supabase,
     database: supabase,
