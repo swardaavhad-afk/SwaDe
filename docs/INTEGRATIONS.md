@@ -4,7 +4,7 @@ Runtime status is computed in `src/lib/integrations.ts`. Keep this table in sync
 
 | Capability | Provider (planned) | Status | Env vars | Phase |
 | --- | --- | --- | --- | --- |
-| Auth + DB + Storage + Realtime | Supabase | Not implemented | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server jobs only) | 2 |
+| Auth + DB + Storage + Realtime | Supabase (project `hhlsidbenfiqmhekmzgb`) | Auth + DB implemented. Awaiting anon key + migration | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server jobs only) | 2 |
 | AI | Anthropic (default) / OpenAI | Not implemented | `AI_PROVIDER`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | 4 |
 | Payments | Razorpay (test mode first) | Not implemented | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` (+ webhook secret) | 12 |
 | Email | Resend (free tier) or Supabase SMTP | Not implemented | `RESEND_API_KEY` | 13 |
@@ -15,5 +15,6 @@ Runtime status is computed in `src/lib/integrations.ts`. Keep this table in sync
 
 ## Rules
 - An integration counts as available only once it's implemented **and** configured. The UI never offers a capability whose status isn't `configured`.
-- Phase 1 note: `ACCOUNTS_IMPLEMENTED = false` keeps all sign-in UI hidden, even if Supabase env vars are present.
+- Accounts appear only when `ACCOUNTS_IMPLEMENTED` (now `true`) **and** the Supabase URL and anon key are set. `NEXT_PUBLIC_*` values are inlined at build time, so restart `npm run dev` or rebuild after changing them.
+- Supabase dashboard settings needed: Auth → URL Configuration → Site URL = your site, Redirect URLs include `<site>/auth/callback`. For production, add custom SMTP (the built-in sender only reaches team members and is rate-limited).
 - Sandbox or test credentials only until production approval. Never simulate successful payments or messages.

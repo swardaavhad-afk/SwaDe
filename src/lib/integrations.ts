@@ -19,11 +19,11 @@ export interface IntegrationReport {
 }
 
 /**
- * Flip to true when Phase 2 (Supabase Auth, onboarding, protected routes)
- * is implemented and tested. Until then no sign-in UI is shown anywhere,
- * even if Supabase credentials are present.
+ * Phase 2 (Supabase Auth, onboarding, protected routes) is implemented.
+ * Accounts are only offered when Supabase credentials are also configured
+ * (see isAccountsAvailable). Set to false to hide all sign-in UI.
  */
-export const ACCOUNTS_IMPLEMENTED = false;
+export const ACCOUNTS_IMPLEMENTED = true;
 
 export function computeIntegrations(pub: PublicEnv, srv: ServerEnv): IntegrationReport {
   const supabase: IntegrationStatus = !ACCOUNTS_IMPLEMENTED

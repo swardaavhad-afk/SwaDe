@@ -2,8 +2,8 @@
 
 **You ask. We make it happen.** An AI-powered task execution and orchestration platform, starting in India.
 
-> Status: early development. Phase 0 (architecture) and Phase 1 (design system + public website) are complete.
-> Accounts, the AI engine and task execution are not built yet. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+> Status: early development. Phases 0–1 complete. Phase 2 (accounts) is code complete and awaiting live verification.
+> The AI engine and task execution are not built yet. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## Quick start
 

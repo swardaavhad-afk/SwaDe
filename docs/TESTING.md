@@ -4,7 +4,7 @@
 | Layer | Tool | Scope |
 | --- | --- | --- |
 | Unit | Vitest (`src/**/*.test.ts`) | Pure domain logic: state machine, risk/approvals, intents, schemas, pricing/commission (later) |
-| Integration | Vitest + local Supabase (Phase 2+) | RLS, DB operations, server actions |
+| Integration | `npm run test:rls` (Node script against the hosted dev project. No Docker on this machine, so no local Supabase) | RLS, triggers, constraints |
 | E2E | Playwright (to add in Phase 3, when there are real journeys) | Journeys 1–5 from the brief |
 | Visual / responsive | `scripts/screenshot.mjs` (CDP, local Chrome) | 390px mobile and desktop screenshots, overflow warning, scripted clicks |
 
@@ -27,5 +27,15 @@
 - `risk.test.ts` (9): risk for every action, high always gated, medium opt-in, `approvalCovers` scope, status, expiry and amount.
 - `quick-classifier.test.ts` (12): the three spec use cases, INR budget formats, places vs pronouns, "ac" vs "accident", emergencies, disallowed, low confidence, events, schema sanitising.
 
+## Results: Phase 2 (code complete)
+| Check | Result |
+| --- | --- |
+| `vitest run` | ✅ 4 files, 55 tests (adds 25 for auth schemas: Indian mobile normalisation, `safeNextPath` open-redirect cases, sign-up normalisation, onboarding consent and rounding) |
+| `eslint` | ✅ clean |
+| `next build` | ✅ 22 routes. `/app` and `/app/settings` partial-prerender, `/auth/callback` dynamic |
+| Smoke without Supabase key | ✅ public pages 200. `/signin` shows "Sign-ups aren't open yet". No header sign-in link. `/app` streams a redirect to `/signin`. Callback with a bad code → `/signin?error=link` |
+| `npm run test:rls` | ⏳ **not run**: needs anon key, service-role key and migration applied |
+| Manual auth journey (sign up → confirm → onboard → sign out → sign in → settings) | ⏳ **not run**: same blocker |
+
 ## Known failures
-None.
+None known. Live auth is unverified.

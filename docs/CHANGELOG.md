@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-11-28: Phase 2 (authentication, code complete)
+
+### Added
+- GitHub remote `swardaavhad-afk/SwaDe`.
+- Supabase SSR clients, `src/proxy.ts` session refresh and optimistic protection of `/app` and `/onboarding`.
+- Migration: `profiles`, `user_preferences`, sign-up trigger, owner-only RLS, column grants, consent constraint on coordinates.
+- DAL (`getSessionUser`, `requireUser`, `requireOnboardedUser`), auth server actions, `/auth/callback`.
+- Pages: `/signup`, `/signin` (password or email link), `/onboarding`, `/app`, `/app/settings`.
+- UI: `Field`/`TextField`/`SelectField`/`FormAlert`, `SubmitButton`.
+- Auth schemas with Indian mobile normalisation and open-redirect-safe `next` (25 new tests).
+- `scripts/test-rls.mjs` (`npm run test:rls`).
+
+### Changed
+- `ACCOUNTS_IMPLEMENTED = true`. Accounts still appear only when Supabase keys are configured.
+- `/start` and the site header offer account actions when available.
+
+### Fixed during build
+- The Supabase server client checked config before `cookies()`, which broke prerendering. It now reads cookies first, and the DAL returns no user when unconfigured.
+
 ## 2026-11-28: Phase 0 + Phase 1
 
 ### Added

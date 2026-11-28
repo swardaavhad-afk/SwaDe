@@ -14,7 +14,7 @@ const NAV = [
   { href: "/help", label: "Help" },
 ];
 
-export function SiteHeader() {
+export function SiteHeader({ accountsAvailable = false }: { accountsAvailable?: boolean }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -50,6 +50,11 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
+          {accountsAvailable ? (
+            <Link href="/signin" className={buttonClasses("ghost", "sm", "hidden sm:inline-flex")}>
+              Sign in
+            </Link>
+          ) : null}
           <Link href="/start" className={buttonClasses("primary", "sm", "hidden sm:inline-flex")}>
             Get started
           </Link>
@@ -79,6 +84,15 @@ export function SiteHeader() {
                 {item.label}
               </Link>
             ))}
+            {accountsAvailable ? (
+              <Link
+                href="/signin"
+                onClick={() => setOpen(false)}
+                className="rounded-xl px-3 py-3 text-base text-ink hover:bg-surface-muted"
+              >
+                Sign in
+              </Link>
+            ) : null}
             <Link href="/start" onClick={() => setOpen(false)} className={buttonClasses("primary", "md", "mt-2")}>
               Get started
             </Link>

@@ -3,7 +3,8 @@
 import { CircleAlert, Clock, Info, MapPin, Pencil, Phone, RefreshCw, Users, Wallet } from "lucide-react";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { FIELD_LABELS, INTENT_LABELS } from "@/domain/intents/catalog";
 import { quickRead } from "@/domain/intents/quick-classifier";
 import { requestTextSchema } from "@/domain/requests/request-schema";
@@ -179,7 +180,22 @@ export function StartFlow({ accountsAvailable }: { accountsAvailable: boolean })
         <h2 id="next-step" className="text-lg font-semibold text-ink">
           Next step
         </h2>
-        {accountsAvailable ? null : (
+        {accountsAvailable ? (
+          <>
+            <p className="mt-2 leading-relaxed text-ink-muted">
+              Create a free account to keep this request. It stays in this browser tab while you sign up. Nothing is sent
+              to any provider without your say-so.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Link href="/signup?next=/app" className={buttonClasses("primary")}>
+                Create account
+              </Link>
+              <Link href="/signin?next=/app" className={buttonClasses("secondary")}>
+                I have an account
+              </Link>
+            </div>
+          </>
+        ) : (
           <>
             <p className="mt-2 leading-relaxed text-ink-muted">
               Sign-ups aren&apos;t open yet. SwaDe is in early development, and accounts, task tracking and execution are

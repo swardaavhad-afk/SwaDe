@@ -1,6 +1,16 @@
 # API
 
-_No application API endpoints exist yet. Phase 1 is fully static, and the request quick read runs client-side with no network calls._
+## Auth (Phase 2)
+| Entry point | Type | Input (zod) | Result |
+| --- | --- | --- | --- |
+| `signUpAction` | Server action | `signUpSchema` {fullName, email, password 8–72} + `next` | `check_email`, or redirect to `/onboarding` when confirmation is off. Same response for existing emails (no enumeration) |
+| `signInAction` | Server action | `signInSchema` | redirect to safe `next` (default `/app`), or a generic error |
+| `magicLinkAction` | Server action | `magicLinkSchema` | `check_email` |
+| `signOutAction` | Server action | — | redirect `/` |
+| `saveOnboardingAction` | Server action (auth required) | `onboardingSchema` (Indian mobile normalised to +91, coords only with consent, rounded) | redirect to safe `next` |
+| `GET /auth/callback?code&next` | Route handler | PKCE code | exchanges the code for a session cookie, then redirects. Failure → `/signin?error=link` |
+
+All `next` values pass through `safeNextPath()` (same-site paths only). Email links are built from `NEXT_PUBLIC_SITE_URL`, never the Host header.
 
 ## Conventions (applies from Phase 2)
 - Mutations use **Server Actions** for UI flows and **Route Handlers** (`src/app/api/**/route.ts`) for webhooks and external callers.
