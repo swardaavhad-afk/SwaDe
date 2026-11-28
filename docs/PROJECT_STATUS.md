@@ -6,11 +6,11 @@ _Last updated: 2026-11-28 (end of Phase 8)_
 
 | | |
 | --- | --- |
-| **Current phase** | **Phase 8 (quotations) verified live 2026-11-28**, including "ask more providers" (8.8). Next: Phase 9 (booking). Phases 3, 5, 6, 7 verified live. Phase 4 verified except a live AI reply |
+| **Current phase** | **Phase 9 (booking): migration applied, database rules verified live (RLS 139/139); browser journey partly verified (blocked by network outages).** Phase 8 verified live 2026-11-28 (committed `37580c7`). Phases 3, 5, 6, 7 verified live. Phase 4 verified except a live AI reply |
 | **Why not fully verified** | The configured Gemini key's Google Cloud project is **not eligible for the Gemini free tier** (HTTP 403 from Google). The fallback path is verified live |
-| **Deployment** | Not deployed. Code on GitHub `swardaavhad-afk/SwaDe` (`main`). Phase 8 work is uncommitted (awaiting founder approval to commit) |
+| **Deployment** | Not deployed. Phase 8 committed locally on `main` (`37580c7`, not pushed). Phase 9 uncommitted |
 | **Live integrations** | Supabase project `hhlsidbenfiqmhekmzgb`: Auth + Postgres + PostGIS live, **all 10 migrations applied** (latest `20261129150000_quote_rounds.sql`). AI: `AI_PROVIDER=gemini` with a key, but Google rejects the project for the free tier (403). Anthropic adapter available as an alternative (no key). Everything else unconfigured |
-| **Tests** | 248 unit ✅ · typecheck ✅ · lint ✅ · build ✅ · RLS **121/121** ✅ · quotes e2e 11/11 ✅ · providers e2e 23/23 ✅ · workspace e2e ✅ (all e2e at 390 and 1280px, 2026-11-28) |
+| **Tests** | 262 unit ✅ · typecheck ✅ · lint ✅ · build ✅ · RLS **139/139** ✅ (incl. 18 booking checks) · bookings e2e: steps 1–3 ✅ (choose → approval with exact contact details → request, no leak), steps 4–9 **not yet passed**: blocked by intermittent network outages to Supabase (queries up to 27 s, sign-in timeouts) · quotes e2e regression on the Phase 9 build: data assertions pass |
 
 ## Completed
 
@@ -34,6 +34,9 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 - Engine: per-task and per-user-per-day call limits, task-only context with a size budget, extraction of requirements, missing fields computed in code, one clarifying question at a time, state changes `CREATED → UNDERSTANDING → NEEDS_INFORMATION ↔ UNDERSTANDING`, honesty guard on replies, honest system notes on failure.
 - Migration `20261128170000_ai_engine.sql`: `tasks.requirements`, `tasks.requirements_complete`, `ai_usage` (tokens, cost, latency; no prompt text).
 - With AI off or failing, the workspace behaves exactly as Phase 3 (rule-based first reply) with an honest notice.
+
+### Phase 9: Booking (migration applied; DB verified, browser journey partly verified)
+- Choose a quote → high-risk approval (exact contact details, pay the provider directly) → booking request to the provider inbox or the SwaDe team (24 h) → provider confirms a visit time (only then sees name/phone/address) or declines → reschedule (provider proposes, customer accepts with a recorded approval or keeps the time) → start → provider marks done (+ final price) → customer confirms → `COMPLETED`, contact details erased. Free cancellation by the customer (recorded approval) or the provider. Founder decisions D40–D42.
 
 ### Phase 8: Quotations (verified live 2026-11-28)
 - Customer picks 1–5 found providers (budget shared only if ticked) → approval card shows recipients, the exact brief and what isn't shared → on approval the engine dispatches: provider inbox (`/providers/inbox`) or SwaDe team queue (`/ops/dispatch`, call + record).
@@ -105,5 +108,5 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 ## Next action
 0. Founder onboards the first real providers (with consent), ideally with a base-location pin.
 1. Founder makes the Gemini project eligible (verify it, or enable billing). Then restart the server and run `npm run test:e2e-workspace`: it detects AI mode automatically. Review ~10 real conversations for honesty and question quality.
-3. Founder approves committing Phase 8 (quotations + ask more providers).
-4. Phase 9: choose a quote → booking approval → provider confirmation, modification and cancellation.
+3. On a stable connection: `npm run test:e2e-bookings` at 390 and 1280 px plus regression e2e; fix anything found; mark Phase 9 verified.
+4. Next phase: notifications (Phase 13, pulled forward: providers aren't told about requests or bookings yet), then human operations (Phase 10).

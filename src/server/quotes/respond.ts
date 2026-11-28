@@ -99,9 +99,15 @@ export async function recordResponse(
     metadata: { kind: answer.kind === "quote" ? "quote_received" : "quote_declined" },
   });
 
-  // First quote: the customer has options to look at.
+  // First quote: the customer has options to look at. Not while a booking request
+  // is pending: then the task is waiting for that provider's confirmation.
   const { data: task } = await admin.from("tasks").select("state").eq("id", r.task_id).single();
-  if (answer.kind === "quote" && task?.state === "WAITING_FOR_PROVIDER") {
+  const { count: activeBookings } = await admin
+    .from("bookings")
+    .select("id", { count: "exact", head: true })
+    .eq("task_id", r.task_id)
+    .in("status", ["requested", "confirmed", "in_progress"]);
+  if (answer.kind === "quote" && task?.state === "WAITING_FOR_PROVIDER" && (activeBookings ?? 0) === 0) {
     await transitionTask({
       taskId: r.task_id,
       userId: r.user_id,

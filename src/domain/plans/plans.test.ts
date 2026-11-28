@@ -69,13 +69,12 @@ describe("plan templates", () => {
     });
   }
 
-  it("search, compare and approved quotation requests are available; booking and arranging are not yet", () => {
-    expect(CAPABILITIES.find_providers.availability).toBe("available");
-    expect(CAPABILITIES.compare_options.availability).toBe("available");
-    expect(CAPABILITIES.send_requests.availability).toBe("available");
-    expect(CAPABILITIES.collect_quotes.availability).toBe("available");
-    for (const kind of ["book", "arrange", "track"] as const) {
-      expect(CAPABILITIES[kind].availability).not.toBe("available");
+  it("search, quotes and booking (Phase 9) are available; errands, payments and feedback are not yet", () => {
+    for (const kind of ["find_providers", "compare_options", "send_requests", "collect_quotes", "book", "track", "confirm_completion"] as const) {
+      expect(CAPABILITIES[kind].availability, kind).toBe("available");
+    }
+    for (const kind of ["arrange", "feedback"] as const) {
+      expect(CAPABILITIES[kind].availability, kind).not.toBe("available");
     }
     expect(STEP_KINDS.every((k) => CAPABILITIES[k])).toBe(true);
   });

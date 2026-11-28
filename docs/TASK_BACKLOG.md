@@ -12,6 +12,22 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 4.v3 | Workspace e2e in AI mode + review 10+ real conversations for honesty and question quality | P0 | 4.v2 | Todo |
 | 4.v4 | Before real users: paid AI tier (Gemini paid or Anthropic) | P0 | launch | Todo |
 
+## Phase 9: Booking (DB verified; browser journey partly verified)
+| # | Task | Pri | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| 9.0 | Founder decisions: contact after confirmation, pay provider directly, free cancellation | P0 | founder | Done (2026-11-29, D40–D42) |
+| 9.v1 | Founder applies `20261129170000_bookings.sql` | P0 | founder | Done (`test:rls` 139/139, 2026-11-29) |
+| 9.v2 | `test:e2e-bookings` at 390/1280 + regression e2e | P0 | 9.v1 | **In progress**: steps 1–3 pass; 4–9 blocked by network outages (re-run on a stable connection) |
+| 9.1 | Choose a quote → high-risk approval with exact contact details and payment model | P0 | — | Done |
+| 9.2 | Booking request via executor effect (inbox / assisted), 24 h expiry, audit | P0 | — | Done |
+| 9.3 | Provider inbox + staff queue: confirm with time, decline, start, mark done (+ final price), propose time, cancel | P0 | — | Done |
+| 9.4 | Customer: cancel (free, recorded approval), accept/keep new time, confirm completion | P0 | — | Done |
+| 9.5 | Contact details: shared only after confirmation, erased on close (`booking_contact()`) | P0 | — | Done |
+| 9.6 | Customer requests a new time (today only the provider proposes) | P2 | — | Todo |
+| 9.7 | "The work wasn't done / problem" path → SwaDe team (ops queue, disputes) | P1 | Phases 10, 14 | Todo |
+| 9.8 | Booking for `get_quotations_v1` plans (they stop at "choose a quote") | P3 | — | Todo |
+| 9.9 | Notify providers of booking requests and customers of confirmations | P1 | Phase 13 | Todo |
+
 ## Phase 8: Quotations (verified live 2026-11-28)
 | # | Task | Pri | Depends on | Status |
 | --- | --- | --- | --- | --- |
@@ -23,7 +39,7 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 8.3 | Provider inbox `/providers/inbox`: quote / decline | P0 | — | Done |
 | 8.4 | Staff dispatch queue `/ops/dispatch`: contacted, record quote/decline with source | P0 | — | Done |
 | 8.5 | Normalised quote comparison, honest statuses, 48 h expiry (computed) | P0 | — | Done |
-| 8.6 | Choose a quote → booking approval | P0 | Phase 9 | Todo |
+| 8.6 | Choose a quote → booking approval | P0 | Phase 9 | Done (Phase 9) |
 | 8.7 | Notify providers / customers of new requests and quotes | P1 | Phase 13 | Todo |
 | 8.8 | "Ask more providers" after declines / no response (new shortlist round) | P1 | 8.v3 | Done (verified live) |
 | 8.10 | Scheduled sweep: mark timed-out requests and move the task on (today expiry is computed on read) | P2 | Phase 13 | Todo |

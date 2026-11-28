@@ -13,6 +13,7 @@ import { loadNearby } from "@/server/geo/nearby";
 import { DEFAULT_MAX_RADIUS_KM } from "@/domain/geo/nearby";
 import { systemWriter } from "@/server/system/admin-client";
 import { afterDispatch, dispatchQuoteRequests } from "@/server/quotes/dispatch";
+import { afterBookingDispatch, bookingScopeFrom, dispatchBooking } from "@/server/bookings/dispatch";
 
 /**
  * The execution engine: the only place a plan step runs.
@@ -129,7 +130,10 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
 
   // An approval to contact providers must say exactly who and what. Without that
   // scope it's refused (and audited) before anything is claimed or sent.
-  if (tool?.effect === "dispatch_quote_requests" && !hasDispatchScope(approvalRow?.details)) {
+  if (
+    (tool?.effect === "dispatch_quote_requests" && !hasDispatchScope(approvalRow?.details)) ||
+    (tool?.effect === "dispatch_booking" && !bookingScopeFrom(approvalRow?.details))
+  ) {
     await audit({ userId, taskId: task.id, stepId, toolId, actionKind: action, outcome: "refused", reason: "APPROVAL_INVALID" });
     return { ok: false, reason: "APPROVAL_INVALID" };
   }
@@ -195,6 +199,12 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
       });
       Object.assign(result, { sent: dispatched });
     }
+    let booked: Awaited<ReturnType<typeof dispatchBooking>> | null = null;
+    if (tool!.effect === "dispatch_booking") {
+      if (!approval) throw new Error("booking without approval");
+      booked = await dispatchBooking({ userId, taskId: task.id, approvalId: approval.id, details: approvalRow?.details });
+      Object.assign(result, { bookingId: booked.bookingId, channel: booked.channel });
+    }
     const { error } = await admin
       .from("task_steps")
       .update({ status: "done", result: result as Json })
@@ -215,6 +225,9 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
       durationMs: Date.now() - started,
     });
     if (dispatched) await afterDispatch({ userId, taskId: task.id, planId: step.plan_id, result: dispatched });
+    if (booked) {
+      await afterBookingDispatch({ userId, taskId: task.id, planId: step.plan_id, result: booked, scope: bookingScopeFrom(approvalRow?.details)! });
+    }
     return { ok: true, stepId };
   } catch (e) {
     await admin.from("task_steps").update({ status: "failed" }).eq("id", stepId).eq("user_id", userId);

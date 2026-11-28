@@ -56,6 +56,8 @@ export async function transitionPath(params: {
   actor: TaskActor;
   type: string;
   data?: Json;
+  /** Evidence for guarded transitions, applied to every step of the path. */
+  context?: Omit<TransitionContext, "actor">;
 }): Promise<TaskState> {
   let current = params.from;
   for (const to of params.path) {

@@ -33,6 +33,21 @@ function scopeOf(details: unknown): { providers: string[]; brief: string | null 
   return { providers, brief: typeof d.brief === "string" ? d.brief : null };
 }
 
+/** A booking approval's scope: who, and exactly which contact details go to them, and when. */
+function bookingShareOf(details: unknown): { provider: string; name: string; phone: string; address: string; preferred: string | null } | null {
+  const d = details && typeof details === "object" && !Array.isArray(details) ? (details as Record<string, unknown>) : {};
+  const share = d.share && typeof d.share === "object" ? (d.share as Record<string, unknown>) : null;
+  const provider = d.provider && typeof d.provider === "object" ? (d.provider as Record<string, unknown>) : null;
+  if (!share || !provider || d.payment !== "direct_to_provider") return null;
+  return {
+    provider: String(provider.name ?? ""),
+    name: String(share.name ?? ""),
+    phone: String(share.phone ?? ""),
+    address: String(share.address ?? ""),
+    preferred: typeof d.preferred_time === "string" ? d.preferred_time : null,
+  };
+}
+
 /**
  * An approval request. Shows exactly what is being approved, the cost and the
  * expiry. Nothing happens until the user presses Approve. High-risk requests
@@ -42,6 +57,7 @@ export function ApprovalCard({ id, summary, risk, amountMinor, expiresAt, detail
   const [state, action] = useActionState(decideApprovalAction, idle);
   const [confirmed, setConfirmed] = useState(false);
   const scope = scopeOf(details);
+  const booking = bookingShareOf(details);
 
   return (
     <div role="group" aria-label="Approval request" className="mt-2 rounded-xl bg-amber-soft/60 p-4 ring-1 ring-amber/20">
@@ -55,8 +71,10 @@ export function ApprovalCard({ id, summary, risk, amountMinor, expiresAt, detail
           <dd className="inline">{RISK_COPY[risk]}</dd>
         </div>
         <div>
-          <dt className="inline font-medium text-ink">Cost: </dt>
-          <dd className="inline">{amountMinor === null ? "No cost" : `₹${(amountMinor / 100).toLocaleString("en-IN")}`}</dd>
+          <dt className="inline font-medium text-ink">{booking ? "Price (you pay the provider directly): " : "Cost: "}</dt>
+          <dd className="inline">
+            {amountMinor === null ? (booking ? "After inspection" : "No cost") : `₹${(amountMinor / 100).toLocaleString("en-IN")}`}
+          </dd>
         </div>
         <div>
           <dt className="inline font-medium text-ink">Expires: </dt>
@@ -77,6 +95,21 @@ export function ApprovalCard({ id, summary, risk, amountMinor, expiresAt, detail
             <pre className="overflow-x-auto px-3 pb-3 font-sans text-sm leading-relaxed whitespace-pre-wrap text-ink">{scope.brief}</pre>
           </details>
           <p className="text-xs text-ink-muted">Not shared: your name, phone number, email or map location. Providers reply through SwaDe.</p>
+        </div>
+      ) : null}
+
+      {booking ? (
+        <div className="mt-3 space-y-1 rounded-lg bg-surface p-3 text-sm ring-1 ring-line" data-testid="booking-share">
+          <p className="font-medium text-ink">Shared with {booking.provider} only after they confirm:</p>
+          <ul className="text-ink-muted">
+            <li>Name: {booking.name}</li>
+            <li>Phone: {booking.phone}</li>
+            <li>Address: {booking.address}</li>
+          </ul>
+          {booking.preferred ? <p className="text-ink-muted">Preferred time: {booking.preferred}</p> : null}
+          <p className="text-xs text-ink-muted">
+            If they decline or don&apos;t reply within a day, nothing is shared and nothing is booked. SwaDe doesn&apos;t take payment.
+          </p>
         </div>
       ) : null}
 

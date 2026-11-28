@@ -147,3 +147,23 @@
 ## D38: Quotes are immutable; choosing one is Phase 9
 - **Decision:** A submitted quote can't be edited (a new quote needs a new request). Choosing a quote is the booking approval (`confirm_paid_booking`), which SwaDe won't ask for until it can actually book (Phase 9).
 - **Why:** What the customer compares must be exactly what was offered; and no approval for an action SwaDe can't perform (D24).
+
+## D39: Ask more providers only between rounds, at most 15 per task
+- **Decision:** After every provider in a round has answered or timed out, the customer may start another round (fresh search, providers already asked excluded, new approval). Never while replies are pending, never more than 15 providers per task (DB-enforced).
+- **Why:** Controlled dispatch: no overlapping waves or provider spam, and every contact is still the customer's explicit choice.
+
+## D40: Contact details reach the provider only after they confirm (founder, 2026-11-29)
+- **Decision:** The booking approval lists the exact name, phone and address that will be shared. They're stored on the booking but readable by the provider only through `booking_contact()`, only while the booking is confirmed or in progress, and erased when the task closes. If the provider declines or doesn't reply in 24 h, nothing is shared.
+- **Why:** Minimum exposure: providers who don't take the job never see who the customer is or where they live.
+
+## D41: Customers pay providers directly; SwaDe takes no payment yet (founder, 2026-11-29)
+- **Decision:** A booking states "you pay the provider directly; SwaDe doesn't take payment". The approved amount is the provider's quote (labelled fixed / estimate / after inspection); the provider may record the final price when marking the job done, shown as "stated by the provider". Payments come with Phase 12.
+- **Why:** No simulated payments, and no money moves through SwaDe before a properly secured integration exists.
+
+## D42: Cancelling a booking is free at any time, with explicit confirmation (founder, 2026-11-29)
+- **Decision:** The customer can cancel a pending or confirmed booking at any time, free; it needs a ticked confirmation and is recorded as a `cancel_booking` approval. The provider is told. Accepting a provider's new time is likewise a recorded `modify_booking` approval. Once work has started, cancelling goes through SwaDe (not self-service).
+- **Why:** No money has moved, so no fee is justified; high-risk actions still need an explicit, auditable decision.
+
+## D43: Only the customer completes a booking
+- **Decision:** The provider can mark a job started and done (with an optional final price), but the task is completed only when the customer confirms the work is done (`userConfirmedCompletion`).
+- **Why:** Completion must never be claimed on the customer's behalf (state machine guard).

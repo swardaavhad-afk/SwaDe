@@ -122,11 +122,11 @@ user declines / request expires ─► back to PLANNED, nothing done
 | Locality / service areas | ✅ Phase 7 | `service_areas`, `provider_areas`, matching locality → city |
 | Discovery + matching + comparison | ✅ Phase 7 | `search_providers`, `compare_options` tools (audited) |
 | Coverage gaps → provider acquisition | ✅ Phase 7 | `service_demand`, "Ask SwaDe to find providers", `/ops/demand` |
-| Contact (share details / message provider) | ⏳ Phase 8 | Approval-gated `share_task_details` / `contact_provider`. Assisted first. Provider phone never shown before approval |
-| Quotes | ⏳ Phase 8 | `quotations`, `quotation_items` (cost, scope, materials, timing, exclusions, warranty, validity) |
+| Contact (customer details to the provider) | ✅ Phase 9 | Only at booking, only after the provider confirms (`booking_contact()`). Provider phone never shown to customers |
+| Quotes | ✅ Phase 8 | `quote_requests`, `quotations` |
 | Live nearby discovery (location, radius expansion, map + list) | ✅ Phase 7 | `search_nearby_providers()` (PostGIS), `src/domain/geo/nearby.ts`, `src/server/geo/`, `src/components/geo/` |
 | "Available now" (explicit, short-lived) | ✅ Phase 7 | `providers.available_until` + `availability_confirmed_by` (≤ 8 h, DB trigger). Set by the provider (`/providers/join`) or staff after a confirmation (`/ops/providers/[id]`) |
-| Availability slots / booking | ⏳ Phase 9 | Real slots only when providers confirm them |
+| Booking (provider confirms a time, reschedule, cancel, completion) | ✅ Phase 9 | `bookings`, `src/server/bookings/`. Visit times only when a provider confirms them; no availability slots |
 | Verification | ⏳ Phase 14 | Document review → `submitted`/`under_review`/`verified`. DB refuses `verified` until then |
 | Feedback / reputation | ⏳ Phase 14 | Only after completed, verified tasks. No ratings shown before then |
 
@@ -157,3 +157,16 @@ user declines / request expires ─► back to PLANNED, nothing done
 6. **Ask more providers** (`src/server/quotes/rounds.ts`, backlog 8.8): once no request is open (all answered, declined or timed out) the customer can start another round. The task moves `WAITING_FOR_PROVIDER`/`OPTIONS_READY → PLANNED` first (compare-and-set, customer only), then a new plan version with the same requirements snapshot runs a fresh search through the executor. The shortlist excludes providers already asked (UI and server; DB `unique (task_id, provider_id)`), and the new approval names only the new providers. At most 15 providers per task (`MAX_PROVIDERS_PER_TASK`, DB trigger `quote_requests_cap()`). Earlier requests and quotes stay visible ("Replies to your earlier requests"). If plan creation fails after the move, the task is `PLANNED` with a plan that already sent, and the same button retries. No automatic re-dispatch: every round is the customer's choice.
 
 **Not yet:** notifications (Phase 13), choosing a quote + booking (Phase 9), quote revisions.
+
+## Booking (Phase 9)
+**Flow.** Plan `find_and_book_v2`: … → collect_quotes → **approve** (`confirm_paid_booking`, high risk) → **book** → **track** → **confirm_completion** → feedback (Phase 14).
+1. **Choose a quote** (`src/server/bookings/choose.ts`): on a non-expired quote, the customer enters their mobile number (prefilled from the profile), the service address and an optional preferred time. SwaDe asks for approval with an immutable scope `{ quotation_id, provider, price, payment: "direct_to_provider", share: { name, phone, address }, share_when: "after_provider_confirms" }`. The task waits in `OPTIONS_READY` (`startStateFor()`); declining returns there. From `WAITING_FOR_PROVIDER` (another round still open) the task first moves to `OPTIONS_READY`.
+2. **Booking request** (executor effect `dispatch_booking` → `src/server/bookings/dispatch.ts`): only through `executeStep` after approval; refused (audited) without a booking scope. One `bookings` row (provider inbox, or assisted for providers without the app), 24 h to answer. Task `APPROVED → EXECUTING → WAITING_FOR_PROVIDER`; track step `in_progress`. The step result never contains contact details.
+3. **Provider / staff** (`src/server/bookings/lifecycle.ts`, `/providers/inbox`, `/ops/dispatch` for assisted bookings): confirm with a visit time (India time, 15 min to 60 days ahead) → `CONFIRMED`, other open quote requests cancelled; decline → `OPTIONS_READY` with booking steps reopened; start → `IN_PROGRESS`; mark done (+ optional final price); propose a new time; cancel → `OPTIONS_READY`.
+4. **Customer**: cancel (free, ticked, recorded `cancel_booking` approval) while requested or confirmed; accept a new time (ticked, `modify_booking` approval) or keep the original; confirm completion (ticked) → `COMPLETED` with `userConfirmedCompletion`.
+5. **Contact details**: stored on the booking (columns not granted to anyone), readable by the provider only via `booking_contact()` while `confirmed`/`in_progress`; staff see them only for assisted bookings after confirmation; erased when the task closes.
+6. **Honest states**: an unanswered request shows "No reply in time. Nothing is booked" (computed), and is closed lazily when the customer chooses again or asks more providers. Quotes arriving while a booking request is pending don't move the task. "Ask more providers" isn't offered while a booking is active.
+
+**Enforced in the database** (`20261129170000_bookings.sql`): booking ⇔ approved `confirm_paid_booking` approval for the same task naming this quote, with the same amount and contact details; booking matches its quote (provider, price) and the quote is valid; one active booking per task; forward-only status; no confirmation after expiry; confirmed needs a time; immutable scope (only erasures allowed); reschedule only while active and in the future; closing a task cancels the active booking and erases contact details. New transition `CONFIRMED → OPTIONS_READY`.
+
+**Not yet:** notifications to providers/customers (Phase 13), payments (Phase 12), disputes and "the work wasn't done" handling (Phases 10/14), feedback (Phase 14), booking for `get_quotations_v1` plans (they end at "choose a quote").

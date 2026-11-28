@@ -60,6 +60,22 @@ function dispatchFromApproval(ctx: ToolContext): Record<string, unknown> {
   return { providers, brief: d.brief };
 }
 
+/**
+ * The approved booking: exactly the quote, price and contact details the user
+ * approved. The executor persists it (src/server/bookings/dispatch.ts); the
+ * database refuses a booking that doesn't match the approval or the quote.
+ */
+function bookingFromApproval(ctx: ToolContext): Record<string, unknown> {
+  const d = ctx.approvalDetails ?? {};
+  const share = d.share && typeof d.share === "object" ? (d.share as Record<string, unknown>) : null;
+  const provider = d.provider && typeof d.provider === "object" ? (d.provider as Record<string, unknown>) : null;
+  if (typeof d.quotation_id !== "string" || !provider || typeof provider.id !== "string" || !share || typeof share.phone !== "string" || typeof share.address !== "string") {
+    throw new Error("approval has no booking scope");
+  }
+  // The result is stored on the step: never copy contact details into it.
+  return { quotationId: d.quotation_id, provider: { id: provider.id, name: String(provider.name ?? "") } };
+}
+
 /** Proximity search: widen until enough options, rank on several signals, report honest gaps. */
 function searchNearby(ctx: ToolContext, label: string): Record<string, unknown> {
   const max = ctx.maxRadiusKm ?? DEFAULT_MAX_RADIUS_KM;
@@ -179,7 +195,7 @@ export interface ToolDefinition {
   /** The executor must load the listed directory for the task's category. */
   needsDirectory?: boolean;
   /** A side effect the executor performs with the tool's output (server-side). */
-  effect?: "dispatch_quote_requests";
+  effect?: "dispatch_quote_requests" | "dispatch_booking";
   run?: (ctx: ToolContext) => Record<string, unknown>;
 }
 
@@ -245,8 +261,19 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
   // Not run by the engine: replies come from providers (or are recorded by staff).
   { id: "collect_quotes", name: "Collect quotes", stepKind: "collect_quotes", action: null, implemented: false, scope: "external" },
-  { id: "book_provider", name: "Book provider", stepKind: "book", action: "confirm_paid_booking", implemented: false, scope: "external" },
+  // Phase 9: asks the chosen provider to confirm a booking. High risk: always the user's approval first.
+  {
+    id: "book_provider",
+    name: "Request a booking",
+    stepKind: "book",
+    action: "confirm_paid_booking",
+    implemented: true,
+    scope: "external",
+    effect: "dispatch_booking",
+    run: bookingFromApproval,
+  },
   { id: "arrange_errand", name: "Arrange pickup", stepKind: "arrange", action: "purchase_commitment", implemented: false, scope: "external" },
+  // Not run by the engine: they follow the booking (provider confirms / starts) and the customer's confirmation.
   { id: "track_job", name: "Track job", stepKind: "track", action: null, implemented: false, scope: "external" },
   { id: "confirm_completion", name: "Confirm completion", stepKind: "confirm_completion", action: null, implemented: false, scope: "internal" },
   { id: "collect_feedback", name: "Collect feedback", stepKind: "feedback", action: null, implemented: false, scope: "internal" },

@@ -158,3 +158,16 @@ All runs used a fresh production build (`next build` + `next start -p 3100`) aga
 
 ### Windows: run Vitest from `C:\`, not `c:\`
 With a lowercase drive letter as the working directory (as some VS Code terminals and Git Bash produce), every test file fails at `describe` with `TypeError: Cannot read properties of undefined (reading 'config')`, because Node loads two copies of Vitest. Run `npm run check` from a `C:\...` path (PowerShell `Set-Location 'C:\Users\...'`). Code and tests are unaffected.
+
+## Results: Phase 9 booking (2026-11-29, migration `20261129170000` applied)
+| Check | Result |
+| --- | --- |
+| `npm run check` | ✅ typecheck, lint, **262** unit tests (18 files). New `bookings.test.ts` (14: India-time input, visit-time limits, phone/address validation, final price, honest statuses incl. expiry and who cancelled, price wording, approval summary states payment + sharing and stays ≤ 500 chars, booking transitions and completion guard); booking tool tests (exact approved quote, no contact details in the step result) |
+| `next build` | ✅ |
+| `npm run test:rls` | ✅ **139/139**: no booking without an approved approval; contact details and amount must match the approval; one active booking per task; users can't write; customer + booked provider read, others don't; contact columns and customer id not readable; contact via `booking_contact()` only after confirming and only for that provider; forward-only status; confirmed needs a time; reschedule only while active and in the future; contact immutable; closing the task cancels the booking and erases contact details; anon none |
+| `npm run test:e2e-bookings` | ⏳ **Partly verified.** Clean run at 390px: steps 1–3 ✅ (both providers quote; choosing a quote shows the high-risk approval with the exact phone/address and "pay directly", nothing booked before approval; approving creates the request through the audited executor, the provider sees the job without the customer's name/phone/address). Steps 4–9 (decline, customer cancel, confirm with time, reschedule, start/done, completion + erasure) **not yet passed** |
+
+### Why steps 4–9 haven't passed yet
+- One real test bug, fixed: after a provider action the page refreshes and the form holding the success message unmounts, so the test now waits for the card's new status (the lasting feedback) instead of the transient message.
+- Then repeated network outages between this machine and Supabase: `fetch failed`, queries up to 27 s (p95 9.8 s at worst; even google.com ~1 s), sign-in and task-creation timeouts. Fixtures from interrupted runs were removed with `scripts/cleanup-test-data.mjs` (0 left).
+- Also found and fixed during setup: one account can own only one business (`providers_owner_unique`), so the journey uses two provider accounts.

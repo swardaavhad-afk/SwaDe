@@ -1,4 +1,5 @@
 import { Inbox, Phone } from "lucide-react";
+import { ChooseQuote } from "@/components/bookings/choose-quote";
 import { Badge } from "@/components/ui/badge";
 import { LocalTime } from "@/components/workspace/local-time";
 import { collectionSummary, compareQuotes, latestDue, requestStatusLabel, type QuoteRecord } from "@/domain/quotes/quotes";
@@ -62,7 +63,16 @@ function toRecord(q: QuotationRow): QuoteRecord {
   };
 }
 
-export function QuoteComparison({ requests, quotations }: { requests: QuoteRequestRow[]; quotations: QuotationRow[] }) {
+export function QuoteComparison({
+  requests,
+  quotations,
+  choose = null,
+}: {
+  requests: QuoteRequestRow[];
+  quotations: QuotationRow[];
+  /** When the customer can book: shows "Choose this quote" on quotes that haven't expired. */
+  choose?: { taskId: string; defaultPhone: string } | null;
+}) {
   const rows = compareQuotes(quotations.map(toRecord));
   const summary = collectionSummary(
     requests.map((r) => ({ status: r.status, channel: r.channel, sentAt: r.sent_at, expiresAt: r.expires_at })),
@@ -91,14 +101,17 @@ export function QuoteComparison({ requests, quotations }: { requests: QuoteReque
                 <Row label="Source" value={q.source} small />
               </dl>
               {q.expired ? <Badge tone="neutral">This quote has expired</Badge> : null}
+              {choose && !q.expired ? (
+                <ChooseQuote taskId={choose.taskId} quotationId={q.id} providerName={q.provider} defaultPhone={choose.defaultPhone} />
+              ) : null}
             </li>
           ))}
         </ul>
       ) : null}
       {rows.length > 0 ? (
         <p className="text-xs text-ink-subtle">
-          Prices are what each provider stated. SwaDe hasn&apos;t verified these providers. Choosing a quote and booking come next (Phase
-          9).
+          Prices are what each provider stated. SwaDe hasn&apos;t verified these providers. Booking needs your approval, and you pay the
+          provider directly.
         </p>
       ) : null}
     </div>

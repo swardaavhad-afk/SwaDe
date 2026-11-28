@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-29: Phase 9 booking (migration applied; DB verified, browser journey partly verified)
+### Founder decisions
+- Contact details go to the provider only after they confirm (D40). Customers pay providers directly; SwaDe takes no payment (D41). Cancelling is free at any time, with explicit confirmation (D42).
+### Added
+- Migration `20261129170000_bookings.sql`: `bookings` (guard trigger: approval coverage incl. amount and exact contact details, quote match and validity, forward-only status, expiry, immutable scope, reschedule rules; one active booking per task), `booking_contact()`, cancel + erase on task close, RLS + column grants, transition `CONFIRMED → OPTIONS_READY`.
+- Customer: "Choose this quote" → high-risk approval showing the exact name/phone/address shared after confirmation and "you pay the provider directly"; booking panel with honest status, visit time, provider note, new-time proposal (accept with tick / keep original), free cancellation (tick, recorded `cancel_booking` approval), "The work is done" (tick) → `COMPLETED`.
+- Provider inbox: Bookings section (confirm with an India-time visit slot, decline, start, mark done with optional final price, propose a new time, cancel); customer contact shown only after confirming. Business name shown when a provider owns several businesses.
+- Staff `/ops/dispatch`: bookings for providers without the app (same operations, must say how they reached the provider).
+- `book_provider` tool implemented (external, approval-gated, effect `dispatch_booking`); `book`, `track`, `confirm_completion` capabilities available.
+- `src/domain/bookings/` with 14 unit tests; 22 live checks in `test:rls` (skip until the migration); `scripts/e2e-bookings.mjs` (`npm run test:e2e-bookings`, skips until the migration).
+### Changed
+- Approvals can start from `OPTIONS_READY` (booking) and return there on decline/expiry (`startStateFor()`). `transitionPath` passes guard context.
+- A quote arriving while a booking request is pending no longer moves the task; "Ask more providers" isn't offered while a booking is active.
+- Quote comparison footnote now states the booking/payment model instead of "Phase 9".
+
 ## 2026-11-28: Phase 8 verified live + ask more providers (8.8)
 ### Added
 - **Ask more providers** (backlog 8.8): once every request in a round has been answered, declined or timed out, the customer can start another round. New plan version (same requirements) → fresh audited search → shortlist without the providers already asked → a new approval naming only the new providers → dispatch. Earlier requests and quotes stay visible. `src/server/quotes/rounds.ts`, `src/components/quotes/ask-more.tsx`.

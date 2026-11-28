@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BookingJobCard } from "@/components/bookings/booking-job-card";
 import { DeclineForm, QuoteForm } from "@/components/quotes/quote-form";
 import { Badge } from "@/components/ui/badge";
 import { LocalTime } from "@/components/workspace/local-time";
 import { formatInr, isExpired, PRICE_TYPE_LABELS } from "@/domain/quotes/quotes";
 import { requireOnboardedUser } from "@/server/auth/dal";
+import { loadProviderBookings } from "@/server/bookings/inbox";
 import { loadInbox } from "@/server/quotes/inbox";
 
 export const metadata: Metadata = { title: "Inbox", robots: { index: false } };
@@ -15,10 +17,11 @@ export default function InboxPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <p className="text-sm font-medium text-accent">For service providers</p>
-        <h1 className="mt-1 font-display text-4xl text-ink">Quote requests</h1>
+        <h1 className="mt-1 font-display text-4xl text-ink">Inbox</h1>
         <p className="mt-2 text-ink-muted">
-          Customers who picked your business send their request through SwaDe. Reply with a quote or decline. You see the job, not the
-          customer&apos;s name or number. Check back here: SwaDe doesn&apos;t send notifications yet.
+          Customers who picked your business send their request through SwaDe. Reply with a quote or decline, and confirm bookings with a
+          visit time. You see the customer&apos;s name, number and address only after you confirm a booking. Check back here: SwaDe
+          doesn&apos;t send notifications yet.
         </p>
       </div>
       <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-surface-muted" />}>
@@ -42,11 +45,30 @@ async function Inbox() {
       </p>
     );
   }
-  if (requests.length === 0) {
+  const bookings = await loadProviderBookings(providerIds);
+  if (requests.length === 0 && bookings.length === 0) {
     return <p className="rounded-2xl bg-surface p-6 text-ink-muted ring-1 ring-line">No requests yet.</p>;
   }
   const quoteFor = new Map(quotes.map((q) => [q.request_id, q]));
   return (
+    <div className="space-y-8">
+      {bookings.length > 0 ? (
+        <section aria-labelledby="bookings-title" className="space-y-3">
+          <h2 id="bookings-title" className="text-lg font-semibold text-ink">
+            Bookings
+          </h2>
+          <ul className="space-y-4" aria-label="Bookings">
+            {bookings.map((x) => (
+              <BookingJobCard key={x.booking.id} booking={x.booking} brief={x.brief} contact={x.contact} mode="provider" />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {requests.length > 0 ? (
+        <section aria-labelledby="requests-title" className="space-y-3">
+          <h2 id="requests-title" className="text-lg font-semibold text-ink">
+            Quote requests
+          </h2>
     <ul className="space-y-4" aria-label="Quote requests">
       {requests.map((r) => {
         const expired = isExpired({ status: r.status, expiresAt: r.expires_at });
@@ -105,5 +127,8 @@ async function Inbox() {
         );
       })}
     </ul>
+        </section>
+      ) : null}
+    </div>
   );
 }

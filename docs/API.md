@@ -49,3 +49,7 @@ Reads: customer via `getMyTask` (granted columns), provider via `loadInbox()` (R
 | Route | Notes |
 | --- | --- |
 | `/manifest.webmanifest`, `/robots.txt`, `/sitemap.xml`, `/icon.svg`, `/apple-icon.png` | Metadata routes |
+| `chooseQuoteAction` | Server action (customer) | `taskId`, `chooseQuoteSchema` {quotationId, phone (Indian mobile → +91), address 5–300, preferredTime ≤ 200} | Creates the high-risk booking approval (scope: quote, price, pay directly, exact contact details shared after confirmation). Task `OPTIONS_READY` (or `WAITING_FOR_PROVIDER` with quotes); one active booking per task; quote not expired |
+| `customerBookingAction` | Server action (customer, owner via RLS) | `bookingId`, `op` = `cancel` (+ `confirm=yes`, reason) · `accept_time` (+ `confirm=yes`) · `keep_time` · `complete` (+ `confirm=yes`) | Cancel and accept-time record a high-risk approval; complete moves the task to `COMPLETED` with the customer's confirmation |
+| `providerBookingAction` | Server action (provider owning the booking) | `bookingId`, `op` = `confirm` (scheduledFor India time, note) · `decline` (reason) · `start` · `done` (finalAmount) · `propose` (proposedFor, note) · `cancel` (+ `confirm=yes`, reason) | Booking + task transitions, system message to the customer |
+| `staffBookingAction` | Server action (staff) | Same as provider + `sourceNote` (how they reached the provider, 5–500) | Assisted bookings only |

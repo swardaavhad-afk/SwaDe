@@ -44,7 +44,9 @@ export async function requestApproval(params: {
   if (!TOOLS.some((t) => t.action === action && t.implemented)) {
     return { ok: false, code: "CONFLICT", message: "SwaDe can't carry out this action yet, so it won't ask for approval." };
   }
-  if (task.state !== "PLANNED") return { ok: false, code: "CONFLICT", message: "The task isn't ready for an approval." };
+  // Plan steps are approved from the plan; choosing a booking happens among the options.
+  const from = startStateFor(action);
+  if (task.state !== from) return { ok: false, code: "CONFLICT", message: "The task isn't ready for an approval." };
 
   const risk = riskOf(action);
   const admin = systemWriter();
@@ -68,13 +70,18 @@ export async function requestApproval(params: {
   await transitionTask({
     taskId: params.taskId,
     userId: params.userId,
-    from: "PLANNED",
+    from,
     to: "AWAITING_APPROVAL",
     actor: "system",
     type: "approval_requested",
     data: { approval_id: approval.id, action },
   });
   return { ok: true };
+}
+
+/** Where a task waits before (and returns to after) an approval of this action. */
+export function startStateFor(action: string): "PLANNED" | "OPTIONS_READY" {
+  return action === "confirm_paid_booking" ? "OPTIONS_READY" : "PLANNED";
 }
 
 async function loadApproval(approvalId: string) {
@@ -89,8 +96,8 @@ async function loadApproval(approvalId: string) {
   return task ? { approval: data, task } : null;
 }
 
-/** Return the task to its plan when no decision is pending any more. */
-async function backToPlan(userId: string, taskId: string, state: string, type: string, actor: "user" | "system") {
+/** Return the task to its plan (or its options, for a booking) when no decision is pending any more. */
+async function backToPlan(userId: string, taskId: string, state: string, type: string, actor: "user" | "system", action: string) {
   if (state !== "AWAITING_APPROVAL") return;
   const supabase = await createSupabaseServerClient();
   const { count } = await supabase
@@ -99,7 +106,7 @@ async function backToPlan(userId: string, taskId: string, state: string, type: s
     .eq("task_id", taskId)
     .eq("status", "pending");
   if ((count ?? 0) === 0) {
-    await transitionTask({ taskId, userId, from: "AWAITING_APPROVAL", to: "PLANNED", actor, type });
+    await transitionTask({ taskId, userId, from: "AWAITING_APPROVAL", to: startStateFor(action), actor, type });
   }
 }
 
@@ -115,7 +122,7 @@ export async function decideApproval(userId: string, approvalId: string, decisio
   if (!isDecidable({ status: "pending", expiresAt: new Date(approval.expires_at) })) {
     await admin.from("task_approvals").update({ status: "expired" }).eq("id", approvalId).eq("status", "pending");
     await admin.from("task_events").insert({ task_id: task.id, user_id: userId, type: "approval_expired", actor: "system", data: { approval_id: approvalId } });
-    await backToPlan(userId, task.id, task.state, "approval_expired", "system");
+    await backToPlan(userId, task.id, task.state, "approval_expired", "system", approval.action);
     return { ok: false, code: "EXPIRED", message: "This request has expired. Nothing was done. SwaDe will ask again if needed." };
   }
 
@@ -135,7 +142,7 @@ export async function decideApproval(userId: string, approvalId: string, decisio
       content: `You declined: "${approval.summary}". Nothing was done.`,
       metadata: { kind: "approval", decision: "declined" },
     });
-    await backToPlan(userId, task.id, task.state, "approval_declined", "user");
+    await backToPlan(userId, task.id, task.state, "approval_declined", "user", approval.action);
     return { ok: true };
   }
 

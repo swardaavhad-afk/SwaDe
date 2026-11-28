@@ -295,6 +295,76 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      bookings: {
+        Row: {
+          id: string;
+          task_id: string;
+          user_id: string;
+          quotation_id: string;
+          provider_id: string | null;
+          approval_id: string;
+          provider_name: string;
+          channel: "provider_inbox" | "assisted";
+          status: "requested" | "confirmed" | "declined" | "cancelled" | "in_progress" | "completed";
+          price_type: "fixed" | "estimate" | "inspection_first";
+          approved_amount_minor: number | null;
+          visit_charge_minor: number | null;
+          preferred_time: string | null;
+          contact_name: string | null;
+          contact_phone: string | null;
+          service_address: string | null;
+          scheduled_for: string | null;
+          provider_note: string | null;
+          decline_reason: string | null;
+          proposed_for: string | null;
+          proposed_note: string | null;
+          cancelled_by: "customer" | "provider" | "system" | null;
+          cancel_reason: string | null;
+          final_amount_minor: number | null;
+          provider_done_at: string | null;
+          sent_by: string | null;
+          contact_note: string | null;
+          expires_at: string;
+          confirmed_at: string | null;
+          started_at: string | null;
+          completed_at: string | null;
+          cancelled_at: string | null;
+          responded_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          task_id: string;
+          user_id: string;
+          quotation_id: string;
+          provider_id: string | null;
+          approval_id: string;
+          provider_name: string;
+          channel: "provider_inbox" | "assisted";
+          price_type: "fixed" | "estimate" | "inspection_first";
+          approved_amount_minor: number | null;
+          visit_charge_minor: number | null;
+          preferred_time?: string | null;
+          contact_name: string | null;
+          contact_phone: string | null;
+          service_address: string | null;
+          expires_at: string;
+        };
+        Update: {
+          status?: "requested" | "confirmed" | "declined" | "cancelled" | "in_progress" | "completed";
+          scheduled_for?: string | null;
+          provider_note?: string | null;
+          decline_reason?: string | null;
+          proposed_for?: string | null;
+          proposed_note?: string | null;
+          cancelled_by?: "customer" | "provider" | "system" | null;
+          cancel_reason?: string | null;
+          final_amount_minor?: number | null;
+          provider_done_at?: string | null;
+          sent_by?: string | null;
+          contact_note?: string | null;
+        };
+        Relationships: [];
+      };
       quote_requests: {
         Row: {
           id: string;
@@ -544,6 +614,10 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      booking_contact: {
+        Args: { p_booking: string };
+        Returns: { contact_name: string | null; contact_phone: string | null; service_address: string | null }[];
+      };
       my_provider_ids: {
         Args: Record<string, never>;
         Returns: string[];

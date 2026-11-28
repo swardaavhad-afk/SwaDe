@@ -49,3 +49,9 @@
 - [ ] Consequential actions gated by approval
 - [ ] Audit log for operator/admin actions
 - [ ] No secrets or PII in logs
+
+## Booking (Phase 9)
+- Customer contact details (name, phone, address) are stored on the booking with **no column grant**; the provider reads them only through `booking_contact()` while the booking is confirmed or in progress, and they're erased when the task closes (DB trigger). Staff see them only for assisted bookings after confirmation.
+- The database refuses a booking unless an approved `confirm_paid_booking` approval names that quote with the same amount **and the same contact details**, so the server can't share anything the customer didn't approve.
+- Customer-side consequential actions (cancel, accept a new time) are recorded as high-risk approvals; completion needs the customer's explicit confirmation (state machine).
+- Ownership: customers via an RLS read of the task; providers via `my_provider_ids()`; staff via `requireStaff()` and assisted bookings only.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ApprovalRecord } from "@/domain/approvals/risk";
+import { requiresApproval, type ApprovalRecord } from "@/domain/approvals/risk";
 import { EMPTY_REQUIREMENTS } from "@/domain/ai/turn-schema";
 import { CAPABILITIES, STEP_KINDS } from "@/domain/plans/capabilities";
 import { approvalLifetimeMs, canMoveApproval, checkExecution, isDecidable, type ExecutionCheckInput } from "./guards";
@@ -114,21 +114,36 @@ describe("tool registry", () => {
 
   it("a capability is 'available' exactly when its tool is implemented", () => {
     // Resolved outside the engine: approvals by the user's decision, collecting quotes by providers' replies.
-    const RESOLVED_BY_PEOPLE = new Set(["approve", "collect_quotes"]);
+    const RESOLVED_BY_PEOPLE = new Set(["approve", "collect_quotes", "track", "confirm_completion"]);
     for (const kind of STEP_KINDS) {
       if (RESOLVED_BY_PEOPLE.has(kind)) continue;
       expect(CAPABILITIES[kind].availability === "available", kind).toBe(toolFor(kind)!.implemented);
     }
   });
 
-  it("implemented tools have a run function; the only implemented external tool needs approval", () => {
+  it("implemented tools have a run function; implemented external tools always need the user's approval", () => {
     for (const t of TOOLS) {
       if (t.implemented) expect(typeof t.run).toBe("function");
       if (t.scope === "external" && t.implemented) {
-        expect(t.id).toBe("send_quotation_requests");
-        expect(t.action).toBe("send_quotation_request");
+        expect(["send_quotation_requests", "book_provider"]).toContain(t.id);
+        expect(t.action).not.toBeNull();
+        expect(requiresApproval(t.action!)).toBe(true);
+        expect(isAutoRunnable(t.stepKind, false)).toBe(false);
       }
     }
+  });
+
+  it("booking uses exactly the approved quote and keeps contact details out of the step result", () => {
+    const run = toolFor("book")!.run!;
+    const ctx = { category: "plumbing", requirements: EMPTY_REQUIREMENTS };
+    expect(() => run({ ...ctx, approvalDetails: null })).toThrow();
+    expect(() => run({ ...ctx, approvalDetails: { quotation_id: "q1", provider: { id: "p1", name: "A" } } })).toThrow();
+    const out = run({
+      ...ctx,
+      approvalDetails: { quotation_id: "q1", provider: { id: "p1", name: "A" }, share: { name: "N", phone: "+919876543210", address: "12 Lane" } },
+    });
+    expect(out).toEqual({ quotationId: "q1", provider: { id: "p1", name: "A" } });
+    expect(JSON.stringify(out)).not.toContain("9876543210");
   });
 
   it("dispatch uses exactly the approved providers and brief, and refuses without them", () => {

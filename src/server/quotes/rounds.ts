@@ -8,6 +8,7 @@ import { runAutoSteps } from "@/server/execution/executor";
 import { insertPlanVersion } from "@/server/plans/service";
 import { systemWriter } from "@/server/system/admin-client";
 import { transitionTask } from "@/server/tasks/transitions";
+import { closeExpiredRequest } from "@/server/bookings/choose";
 
 /**
  * Ask more providers (backlog 8.8). Once the current round of quote requests
@@ -49,6 +50,10 @@ export async function startAnotherRound(userId: string, taskId: string): Promise
     return { ok: false, message: "You can ask more providers once your requests have gone out." };
   }
   if (!sent) return { ok: false, message: "You can ask more providers once your requests have gone out." };
+
+  await closeExpiredRequest(userId, taskId); // an unanswered booking request that expired doesn't block a new round
+  const { data: booking } = await supabase.from("bookings").select("id").eq("task_id", taskId).in("status", ["requested", "confirmed", "in_progress"]).maybeSingle();
+  if (booking) return { ok: false, message: "This task has a booking in progress." };
 
   const { data: requests, error: reqErr } = await supabase.from("quote_requests").select("status, expires_at").eq("task_id", taskId);
   if (reqErr) return { ok: false, message: "Couldn't check your requests. Please try again." };

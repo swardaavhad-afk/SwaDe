@@ -20,6 +20,8 @@ import { isAiAvailable } from "@/server/ai/registry";
 import { listAreas, listCategories } from "@/server/catalog/service";
 import { loadLiveAvailability } from "@/server/geo/nearby";
 import { planAlreadySent } from "@/server/quotes/rounds";
+import { isActive as isBookingActive } from "@/domain/bookings/bookings";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { candidatesFrom } from "@/server/quotes/shortlist";
 import { DEFAULT_MAX_RADIUS_KM } from "@/domain/geo/nearby";
 import { MAX_PROVIDERS_PER_TASK, MAX_SHORTLIST, askMoreStatus } from "@/domain/quotes/quotes";
@@ -216,6 +218,8 @@ async function WorkArea({ detail, closed }: { detail: TaskDetail; closed: boolea
         quotations={detail.quotations}
         shortlist={shortlistFor(detail, values)}
         askMore={askMoreFor(detail)}
+        booking={bookingFor(detail)}
+        choose={canChoose(detail) ? { taskId: task.id, defaultPhone: await myPhone() } : null}
       />
       {!closed && task.state === "PLANNED" ? (
         <details className="rounded-[1.25rem] bg-surface ring-1 ring-line">
@@ -386,12 +390,43 @@ function shortlistFor(detail: TaskDetail, values: Partial<ExtractedRequirements>
   return { candidates: max > 0 ? candidates : [], hasBudget: Boolean(values.budget_inr), max, alreadyAsked: found.length - candidates.length };
 }
 
+/** The latest booking, and earlier ones that ended (declined, cancelled, expired). */
+function bookingFor(detail: TaskDetail) {
+  const [current, ...earlier] = detail.bookings; // newest first
+  return current ? { current, earlier } : null;
+}
+
+/** The customer can choose a quote now: quotes in, the plan's booking steps open, no booking under way. */
+function canChoose(detail: TaskDetail): boolean {
+  const { state } = detail.task;
+  if (state !== "OPTIONS_READY" && state !== "WAITING_FOR_PROVIDER") return false;
+  if (detail.quotations.length === 0 || !detail.plan) return false;
+  if (detail.bookings.some((b) => isBookingActive({ status: b.status, expiresAt: b.expires_at }))) return false;
+  const gate = detail.plan.steps.find((s) => s.kind === "approve" && s.action_kind === "confirm_paid_booking");
+  const book = detail.plan.steps.find((s) => s.kind === "book");
+  if (!gate || !book || book.availability !== "available") return false;
+  // Steps are open, or the last request expired unanswered (they reopen when the customer chooses again).
+  const latest = detail.bookings[0];
+  const expiredRequest = latest?.status === "requested";
+  return (gate.status === "pending" && book.status === "pending") || expiredRequest;
+}
+
+/** The customer's saved mobile number, to prefill the booking form (their own profile, RLS). */
+async function myPhone(): Promise<string> {
+  const supabase = await createSupabaseServerClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return "";
+  const { data } = await supabase.from("profiles").select("phone").eq("id", auth.user.id).maybeSingle();
+  return data?.phone ?? "";
+}
+
 /** Another round of requests is possible once the current one has finished. */
 function askMoreFor(detail: TaskDetail): { remaining: number } | null {
   const { state } = detail.task;
   const sent = detail.plan ? planAlreadySent(detail.plan.steps) : false;
   // PLANNED + a plan that already sent = an interrupted earlier attempt: offer a retry.
   if (!sent || (state !== "WAITING_FOR_PROVIDER" && state !== "OPTIONS_READY" && state !== "PLANNED")) return null;
+  if (detail.bookings.some((b) => isBookingActive({ status: b.status, expiresAt: b.expires_at }))) return null;
   const status = askMoreStatus(detail.quoteRequests.map((r) => ({ status: r.status, expiresAt: r.expires_at })));
   return status.ok ? { remaining: status.remaining } : null;
 }

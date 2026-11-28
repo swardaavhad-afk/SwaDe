@@ -686,6 +686,110 @@ try {
           }
         }
 
+        // ----------------------------------------------- bookings (Phase 9)
+        const { error: bkTableErr } = await admin.from("bookings").select("id").limit(1);
+        if (bkTableErr?.code === "PGRST205") {
+          console.log("SKIP  booking checks: 20261129170000_bookings.sql not applied yet");
+        } else {
+          const share = { name: "RLS a", phone: "+919811111111", address: "12 Test Lane, Amrutdham (test data)" };
+          const bkDetails = {
+            quotation_id: q.id,
+            provider: { id: listed.id, name: "RLS Test Plumbing (test data)" },
+            price: { type: "fixed", amount_minor: 150000, visit_charge_minor: null },
+            payment: "direct_to_provider",
+            share,
+          };
+          const mkApproval = async (details, amount = 150000) => {
+            const { data } = await admin
+              .from("task_approvals")
+              .insert({ task_id: qTask.id, user_id: a.id, action: "confirm_paid_booking", risk: "high", summary: "Book", expires_at: future, details, amount_minor: amount })
+              .select("id")
+              .single();
+            return data.id;
+          };
+          const bkBase = {
+            task_id: qTask.id,
+            user_id: a.id,
+            quotation_id: q.id,
+            provider_id: listed.id,
+            provider_name: "RLS Test Plumbing (test data)",
+            channel: "provider_inbox",
+            price_type: "fixed",
+            approved_amount_minor: 150000,
+            visit_charge_minor: null,
+            contact_name: share.name,
+            contact_phone: share.phone,
+            service_address: share.address,
+            expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
+          };
+          const pendingBk = await mkApproval(bkDetails);
+          const { error: bkNoApErr } = await admin.from("bookings").insert({ ...bkBase, approval_id: pendingBk });
+          check("no booking without an approved booking approval", bkNoApErr?.code === "42501", bkNoApErr?.code);
+          const otherPhoneAp = await mkApproval({ ...bkDetails, share: { ...share, phone: "+919822222222" } });
+          await admin.from("task_approvals").update({ status: "approved" }).eq("id", otherPhoneAp);
+          const { error: bkPhoneErr } = await admin.from("bookings").insert({ ...bkBase, approval_id: otherPhoneAp });
+          check("a booking can only share the contact details the customer approved", bkPhoneErr?.code === "42501", bkPhoneErr?.code);
+          const otherAmountAp = await mkApproval(bkDetails, 100000);
+          await admin.from("task_approvals").update({ status: "approved" }).eq("id", otherAmountAp);
+          const { error: bkAmtErr } = await admin.from("bookings").insert({ ...bkBase, approval_id: otherAmountAp });
+          check("a booking must match the approved amount", bkAmtErr?.code === "42501", bkAmtErr?.code);
+          const goodAp = await mkApproval(bkDetails);
+          await admin.from("task_approvals").update({ status: "approved" }).eq("id", goodAp);
+          const { data: bk, error: bkErr } = await admin.from("bookings").insert({ ...bkBase, approval_id: goodAp }).select("id").single();
+          check("an approved booking is created as requested", !bkErr && Boolean(bk), bkErr?.message);
+          const { error: dupBkErr } = await admin.from("bookings").insert({ ...bkBase, approval_id: goodAp });
+          check("only one active booking per task", dupBkErr?.code === "23505", dupBkErr?.code);
+          const { error: userBkErr } = await a.client.from("bookings").insert({ ...bkBase, approval_id: goodAp });
+          check("users cannot create bookings", Boolean(userBkErr), userBkErr?.code);
+
+          const { data: ownBk } = await a.client.from("bookings").select("id, status").eq("id", bk.id);
+          const { data: otherBk } = await b.client.from("bookings").select("id").eq("id", bk.id);
+          const { data: provBk } = await prov.client.from("bookings").select("id, status").eq("id", bk.id);
+          check("customer and booked provider read the booking; others don't", ownBk?.length === 1 && otherBk?.length === 0 && provBk?.length === 1);
+          const { error: custContactErr } = await a.client.from("bookings").select("contact_phone").eq("id", bk.id);
+          const { error: provContactErr } = await prov.client.from("bookings").select("service_address, user_id").eq("id", bk.id);
+          check("contact columns and the customer id aren't readable directly", Boolean(custContactErr) && Boolean(provContactErr));
+          const { data: preContact } = await prov.client.rpc("booking_contact", { p_booking: bk.id });
+          check("the provider can't see contact details before confirming", Array.isArray(preContact) && preContact.length === 0);
+
+          const { error: skipErr } = await admin.from("bookings").update({ status: "completed" }).eq("id", bk.id);
+          check("booking status only moves forward (no requested to completed)", skipErr?.code === "23514", skipErr?.code);
+          const { error: noTimeErr } = await admin.from("bookings").update({ status: "confirmed" }).eq("id", bk.id);
+          check("a confirmed booking needs a visit time", noTimeErr?.code === "23514", noTimeErr?.code);
+          const { error: earlyProposeErr } = await admin.from("bookings").update({ proposed_for: future }).eq("id", bk.id);
+          check("only an active booking can be rescheduled", earlyProposeErr?.code === "23514", earlyProposeErr?.code);
+          const { error: confirmErr } = await admin.from("bookings").update({ status: "confirmed", scheduled_for: future }).eq("id", bk.id);
+          check("the provider's confirmation with a time is accepted", !confirmErr, confirmErr?.message);
+          const { data: postContact } = await prov.client.rpc("booking_contact", { p_booking: bk.id });
+          const { data: otherContact } = await b.client.rpc("booking_contact", { p_booking: bk.id });
+          check(
+            "after confirming, only the booked provider reads the contact details",
+            postContact?.[0]?.contact_phone === share.phone && Array.isArray(otherContact) && otherContact.length === 0,
+          );
+          const { error: scopeBkErr } = await admin.from("bookings").update({ contact_phone: "+919833333333" }).eq("id", bk.id);
+          check("a booking's contact details can't be changed", scopeBkErr?.code === "42501", scopeBkErr?.code);
+          const { error: pastProposeErr } = await admin
+            .from("bookings")
+            .update({ proposed_for: new Date(Date.now() - 60_000).toISOString() })
+            .eq("id", bk.id);
+          check("a proposed new time must be in the future", pastProposeErr?.code === "23514", pastProposeErr?.code);
+
+          // Closing the task cancels the booking and erases the contact details.
+          for (const st of ["UNDERSTANDING", "CANCELLED"]) await admin.from("tasks").update({ state: st }).eq("id", qTask.id);
+          const { data: closedBk } = await admin
+            .from("bookings")
+            .select("status, cancelled_by, contact_phone, service_address, contact_name")
+            .eq("id", bk.id)
+            .single();
+          check(
+            "closing a task cancels its booking and erases the contact details",
+            closedBk?.status === "cancelled" && closedBk.contact_phone === null && closedBk.service_address === null && closedBk.contact_name === null,
+            JSON.stringify(closedBk),
+          );
+          const { data: anonBk } = await anonClient.from("bookings").select("id");
+          check("anonymous users read no bookings", !anonBk || anonBk.length === 0);
+        }
+
         // Erasure: deleting the account that recorded a quote, or the provider record, keeps the quote.
         const { error: provDelErr } = await admin.auth.admin.deleteUser(prov.id);
         const { data: qAfterUser } = await admin.from("quotations").select("recorded_by, amount_minor").eq("id", q.id).single();

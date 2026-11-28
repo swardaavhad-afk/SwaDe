@@ -14,7 +14,7 @@ Status: ✅ done · 🧪 built, awaiting live verification · 🔜 next · ⏳ l
 | 6 | Execution engine | ✅ | Tool registry, schema validation, approval system, execution log, modes (direct/assisted/guided/unsupported) |
 | 7 | Discovery | ✅ verified live (multi-category pilot, Amrutdham, Nashik, live nearby discovery) | Provider schema, search with source attribution, comparison, one category in one area |
 | 8 | Quotations | ✅ verified live 2026-11-28 (incl. "ask more providers") | Request brief, matching, sending with consent, recording responses, normalised comparison |
-| 9 | Booking | ⏳ | Booking lifecycle with provider confirmation, modification and cancellation (with approval) |
+| 9 | Booking | 🧪 migration applied, DB rules verified (RLS 139/139); browser journey partly verified | Booking lifecycle with provider confirmation, modification and cancellation (with approval) |
 | 10 | Human operations | ⏳ | Ops queue, assignment, notes, escalation, audited operator actions, role checks |
 | 11 | Provider portal | ⏳ | Provider onboarding, profile, services, availability, quotes, bookings |
 | 12 | Payments and revenue | ⏳ | Razorpay sandbox, transactions, refunds, commission logic, subscription model |

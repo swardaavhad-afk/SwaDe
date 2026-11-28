@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { BookingJobCard } from "@/components/bookings/booking-job-card";
 import { ContactedForm } from "@/components/quotes/contacted-form";
 import { DeclineForm, QuoteForm } from "@/components/quotes/quote-form";
 import { Badge } from "@/components/ui/badge";
 import { Container } from "@/components/ui/container";
 import { LocalTime } from "@/components/workspace/local-time";
 import { requireStaff } from "@/server/auth/dal";
+import { staffBookingQueue } from "@/server/bookings/ops";
 import { dispatchQueue } from "@/server/quotes/ops";
 
 export const metadata: Metadata = { title: "Dispatch", robots: { index: false } };
@@ -21,10 +23,42 @@ export default function DispatchPage() {
           replied. Only record what the provider actually told you.
         </p>
       </div>
+      <Suspense fallback={<div className="h-32 animate-pulse rounded-2xl bg-surface-muted" />}>
+        <Bookings />
+      </Suspense>
       <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-surface-muted" />}>
         <Queue />
       </Suspense>
     </Container>
+  );
+}
+
+async function Bookings() {
+  await requireStaff("/ops/dispatch");
+  const items = await staffBookingQueue();
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby="staff-bookings" className="space-y-3">
+      <h2 id="staff-bookings" className="text-lg font-semibold text-ink">
+        Bookings (providers without the app)
+      </h2>
+      <p className="text-sm text-ink-muted">
+        Call the provider, confirm a visit time with them, and record exactly what they said. After confirmation, pass the
+        customer&apos;s contact details to the provider for this booking only.
+      </p>
+      <ul className="space-y-4" aria-label="Bookings to handle">
+        {items.map((x) => (
+          <BookingJobCard
+            key={x.booking.id}
+            booking={x.booking}
+            brief={x.brief}
+            contact={x.contact}
+            mode="staff"
+            header={<p className="mb-2 text-sm text-ink-muted">Provider phone: {x.providerPhone ?? "No phone on record"}</p>}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }
 

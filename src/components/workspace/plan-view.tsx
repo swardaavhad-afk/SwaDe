@@ -4,10 +4,11 @@ import { CAPABILITIES, type StepKind } from "@/domain/plans/capabilities";
 import { cn } from "@/lib/cn";
 import type { LiveAvailability } from "@/domain/geo/nearby";
 import type { ApprovalRow, PlanRow, StepRow } from "@/server/tasks/queries";
+import { BookingPanel } from "@/components/bookings/booking-panel";
 import { AskMoreProviders } from "@/components/quotes/ask-more";
 import { QuoteComparison, RequestStatusList } from "@/components/quotes/quote-results";
 import { ShortlistForm } from "@/components/quotes/shortlist-form";
-import type { QuotationRow, QuoteRequestRow } from "@/server/tasks/queries";
+import type { BookingRow, QuotationRow, QuoteRequestRow } from "@/server/tasks/queries";
 import { ApprovalCard } from "./approval-card";
 import { ComparisonResult, SearchResult } from "./discovery-results";
 import { RequestProviders } from "./request-providers";
@@ -70,7 +71,13 @@ export function PlanView({
   quotations = [],
   shortlist,
   askMore = null,
+  booking = null,
+  choose = null,
 }: {
+  /** The task's latest booking (and earlier ones that ended), if any. */
+  booking?: { current: BookingRow; earlier: BookingRow[] } | null;
+  /** When the customer can book a quote now. */
+  choose?: { taskId: string; defaultPhone: string } | null;
   /** Providers the customer may still ask (another round), or null when they can't right now. */
   askMore?: { remaining: number } | null;
   live?: LiveAvailability | null;
@@ -108,7 +115,7 @@ export function PlanView({
         <div className="mt-4 rounded-xl bg-paper p-4 ring-1 ring-line" data-testid="earlier-replies">
           <p className="text-sm font-medium text-ink">Replies to your earlier requests</p>
           <RequestStatusList requests={quoteRequests} />
-          <QuoteComparison requests={quoteRequests} quotations={quotations} />
+          <QuoteComparison requests={quoteRequests} quotations={quotations} choose={choose} />
         </div>
       ) : null}
       <ol className="mt-4 space-y-0">
@@ -164,11 +171,12 @@ export function PlanView({
                     {canSearchAgain && taskId ? <SearchAgain taskId={taskId} /> : null}
                   </>
                 ) : null}
+                {step.kind === "book" && booking ? <BookingPanel booking={booking.current} earlier={booking.earlier} /> : null}
                 {step.kind === "compare_options" && isDone ? <ComparisonResult result={step.result} live={live} /> : null}
                 {step.kind === "send_requests" && isDone ? <RequestStatusList requests={quoteRequests} /> : null}
                 {step.kind === "collect_quotes" && (step.status === "in_progress" || isDone) ? (
                   <>
-                    <QuoteComparison requests={quoteRequests} quotations={quotations} />
+                    <QuoteComparison requests={quoteRequests} quotations={quotations} choose={choose} />
                     {askMore && taskId ? <AskMoreProviders taskId={taskId} remaining={askMore.remaining} /> : null}
                   </>
                 ) : null}
@@ -194,6 +202,8 @@ export function PlanView({
                   ) : (
                     <p className="mt-1 text-xs text-ink-subtle">Once SwaDe finds providers, you can pick which ones to ask.</p>
                   )
+                ) : step.kind === "approve" && step.action_kind === "confirm_paid_booking" && !isDone && choose ? (
+                  <p className="mt-1 text-xs text-ink-subtle">Choose a quote above to book. You&apos;ll see exactly what happens and approve it here.</p>
                 ) : step.kind === "approve" && !approval && !isDone ? (
                   <p className="mt-1 text-xs text-ink-subtle">
                     SwaDe will ask for your approval here once there&apos;s something concrete to approve, such as a provider and a price.
