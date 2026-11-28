@@ -1,0 +1,40 @@
+# Product and technical decisions
+
+## D1: Next.js 16 with Cache Components kept on (2026-11-28)
+- **Decision:** Keep `cacheComponents` and `partialPrefetching` from the scaffold.
+- **Why:** Marketing pages become instant static shells. Next.js says both will be the default in the next major release, so adopting now avoids a migration.
+- **Consequence:** Session reads must live inside `<Suspense>`. Middleware is `proxy.ts`.
+
+## D2: Homepage request goes to a rule-based quick read before sign-in
+- **Decision:** The composer works without an account. `/start` shows a deterministic read (intent, service, details, what's missing).
+- **Why:** The brief requires a functional, non-decorative input. Rules cost nothing, run instantly and protect the AI budget. The same classifier later pre-routes LLM calls (cheap model when confident).
+- **Alternatives:** Call the LLM anonymously (costly, open to abuse). Send straight to sign-up (feels like a bait-and-switch).
+- **Consequence:** It is always labelled "Quick read", with "no AI used, nothing sent".
+
+## D3: Draft carried in sessionStorage, not the URL
+- **Why:** Request text can contain personal details. Keeping it out of URLs keeps it out of server logs and history.
+- **Trade-off:** It's lost if storage is blocked. Acceptable for now.
+
+## D4: No sign-in UI until Phase 2 is real
+- **Decision:** `ACCOUNTS_IMPLEMENTED` flag. Until then, `/start` explains that sign-ups aren't open.
+- **Why:** Rule: no placeholder buttons that look operational.
+
+## D5: Extra task state `UNSUPPORTED`
+- **Decision:** Added a terminal `UNSUPPORTED` state alongside the brief's list.
+- **Why:** An unsupported request is not a failure (nothing went wrong) and not a cancellation (the user didn't cancel). Separating them keeps metrics honest.
+
+## D6: Intent separated from service category
+- **Why:** Workflows (find and book, quotations, arrange) are reused across categories (painting, AC, tutors). Adding a category doesn't need a new workflow.
+
+## D7: Emergencies are never tasks
+- **Decision:** Emergency keywords trigger 112/101/108/1906 guidance, and the task flow is hidden.
+- **Why:** User safety. SwaDe must not delay emergency help.
+
+## D8: Own lightweight UI primitives instead of shadcn/ui for now
+- **Why:** Phase 1 needs only a few primitives. Avoiding Radix dependencies keeps the bundle small. shadcn components can be added per need (dialogs, menus) in Phase 3.
+
+## D9: Docs live in `docs/`
+- **Why:** Keeps the repo root clean. `CLAUDE.md` at the root points to them.
+
+## D10: Visual identity
+- Warm paper and charcoal with a single deep teal-green accent. Instrument Serif headlines for a human, editorial feel, which avoids the generic "AI startup" look. The logo is an S drawn as a route reaching a destination: request → outcome.

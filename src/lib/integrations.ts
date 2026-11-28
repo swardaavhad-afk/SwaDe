@@ -1,0 +1,59 @@
+import { publicEnv, serverEnv, type PublicEnv, type ServerEnv } from "./env";
+
+/**
+ * Honest capability report. UI and APIs consult this before offering a
+ * feature, so nothing appears to work when its integration is missing.
+ * Mirrors INTEGRATIONS.md — keep both in sync.
+ */
+export type IntegrationStatus = "configured" | "not_configured" | "not_implemented";
+
+export interface IntegrationReport {
+  auth: IntegrationStatus;
+  database: IntegrationStatus;
+  ai: IntegrationStatus;
+  payments: IntegrationStatus;
+  email: IntegrationStatus;
+  sms: IntegrationStatus;
+  whatsapp: IntegrationStatus;
+  maps: IntegrationStatus;
+}
+
+/**
+ * Flip to true when Phase 2 (Supabase Auth, onboarding, protected routes)
+ * is implemented and tested. Until then no sign-in UI is shown anywhere,
+ * even if Supabase credentials are present.
+ */
+export const ACCOUNTS_IMPLEMENTED = false;
+
+export function computeIntegrations(pub: PublicEnv, srv: ServerEnv): IntegrationReport {
+  const supabase: IntegrationStatus = !ACCOUNTS_IMPLEMENTED
+    ? "not_implemented"
+    : pub.NEXT_PUBLIC_SUPABASE_URL && pub.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      ? "configured"
+      : "not_configured";
+  const ai =
+    (srv.AI_PROVIDER === "anthropic" && srv.ANTHROPIC_API_KEY) || (srv.AI_PROVIDER === "openai" && srv.OPENAI_API_KEY)
+      ? "configured"
+      : "not_configured";
+  return {
+    auth: supabase,
+    database: supabase,
+    ai,
+    // The following have no implementation yet, regardless of credentials.
+    payments: "not_implemented",
+    email: "not_implemented",
+    sms: "not_implemented",
+    whatsapp: "not_implemented",
+    maps: "not_implemented",
+  };
+}
+
+/** Server-only convenience. */
+export function integrations(): IntegrationReport {
+  return computeIntegrations(publicEnv, serverEnv());
+}
+
+/** Safe in the browser: only reads public values. */
+export function isAccountsAvailable(): boolean {
+  return ACCOUNTS_IMPLEMENTED && Boolean(publicEnv.NEXT_PUBLIC_SUPABASE_URL && publicEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+}

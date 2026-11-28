@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+/*
+ * SwaDe design tokens — see DESIGN_SYSTEM.md.
+ * Warm paper neutrals, deep charcoal ink, one restrained teal-green accent.
+ * Status colours are muted and always paired with a text label.
+ */
+:root {
+  --paper: #f7f5f0;
+  --surface: #ffffff;
+  --surface-muted: #efece5;
+  --surface-sunken: #e9e5dc;
+  --ink: #1b1a17;
+  --ink-muted: #55514a;
+  --ink-subtle: #6f6a61;
+  --line: #e2ded4;
+  --line-strong: #cdc7ba;
+
+  --accent: #0f5e52;
+  --accent-hover: #0b4b42;
+  --accent-soft: #e1ede9;
+  --accent-ink: #0b4b42;
+
+  --amber: #7a5200;
+  --amber-soft: #f6ebd2;
+  --danger: #9b2c2c;
+  --danger-soft: #f6e1de;
+
+  --focus: #0f5e52;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --radius-card: 1.25rem;
+  --shadow-soft: 0 1px 2px rgb(27 26 23 / 0.04), 0 8px 24px -12px rgb(27 26 23 / 0.12);
+  --shadow-lift: 0 1px 2px rgb(27 26 23 / 0.05), 0 20px 48px -20px rgb(27 26 23 / 0.22);
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Native <details> disclosure used by FAQ: hide default marker. */
+summary::-webkit-details-marker {
+  display: none;
+}
+summary {
+  list-style: none;
+}

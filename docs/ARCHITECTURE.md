@@ -1,0 +1,68 @@
+# Architecture
+
+## System overview
+
+```
+Browser (Next.js RSC + client islands, PWA)
+   │
+   ▼
+Next.js 16 on Vercel ── Server Components / Server Actions / Route Handlers
+   │      ├─ src/domain     pure business rules (state machine, risk, intents)  ← no I/O
+   │      ├─ src/server     services: task, execution, AI, tools  (Phase 3+)    ← validated I/O
+   │      └─ src/lib        env, integrations status, supabase clients
+   ▼
+Supabase ── Postgres (RLS on every table) · Auth · Storage · Realtime
+   │
+External (via adapters, each optional): AI provider · Razorpay · email · maps · messaging
+```
+
+## Source layout
+
+| Path | Contents |
+| --- | --- |
+| `src/app/(marketing)/` | Public site (static). Shared header and footer layout |
+| `src/app/app/` | Customer workspace (Phase 3, protected) |
+| `src/app/admin/`, `src/app/ops/`, `src/app/provider/` | Later phases |
+| `src/components/ui/` | Design-system primitives |
+| `src/components/{marketing,request,brand}/` | Feature components |
+| `src/content/` | Static copy (examples, FAQ) |
+| `src/domain/` | Pure, framework-free rules, unit tested |
+| `src/lib/` | Env, integration status, utilities, client storage helpers |
+| `supabase/migrations/` | SQL migrations (Phase 2+) |
+| `scripts/` | Dev tooling (screenshot) |
+
+## Frontend
+- App Router with `cacheComponents` and `partialPrefetching`. Marketing pages prerender to static HTML. Session-dependent UI must render inside `<Suspense>` (Next 16 rule).
+- Server Components by default. Client components only for interactivity (composer, menu, start flow).
+- Forms use react-hook-form + zod, and the same schema is re-validated on the server.
+- TanStack Query only if the workspace needs client-side cache and polling beyond Server Actions + Realtime. Not installed yet.
+
+## Backend
+- Next.js Server Actions and Route Handlers are the application API. Critical logic lives in server modules, never only in client components.
+- Supabase is called with the user's session (anon key + JWT) so **RLS always applies**. The service-role key is reserved for trusted background jobs and admin scripts. It is never used on a user request path.
+
+## AI architecture (Phase 4)
+```
+user message ─► quickRead() (rules, free) ─► router picks model tier
+                                      ├─ small model: extraction / clarification
+                                      └─ larger model: planning when complex
+             ─► provider adapter (Anthropic | OpenAI) ─► zod-validated structured output
+             ─► task service applies changes via state machine
+```
+- `AiProvider` interface: `generateStructured<T>(schema, messages, opts)`. Adapters per vendor are chosen by `AI_PROVIDER`.
+- Outputs are always parsed against zod schemas. Invalid output means a retry (bounded), then a `FAILED` / `REQUIRES_HUMAN` transition.
+- Usage (tokens, model, cost estimate, task id) is logged per call (`ai_usage` table).
+- Untrusted content (user text, files, provider data, web pages) goes into delimited data sections. It never becomes system instructions.
+
+## Execution architecture (Phases 5–6)
+- **Task state machine** (`src/domain/tasks/state-machine.ts`) is the only way to change task state. Each accepted transition writes a `task_events` row.
+- **Tool registry**: each tool declares `id`, `ActionKind` (→ risk from `risk.ts`), input/output zod schemas, `integrationStatus`, timeout, handler. Only tools with `integrationStatus = live` execute automatically.
+- **Execution modes**: `direct` (real integration), `assisted` (ops queue), `guided` (instructions to the user), `unsupported`. The mode is stored on each step and shown in the UI.
+- **Approvals**: high-risk actions always, and medium-risk unless the user opted in. `approvalCovers()` checks user, task, action, expiry and amount before execution. Approvals are single-use (`consumed`).
+- The AI proposes plans and tool calls. The execution layer validates permissions, consent, schemas, rate limits and transitions. The AI has no direct DB access.
+
+## Integrations
+Adapter interfaces per capability (payments, messaging, maps, email). `src/lib/integrations.ts` reports `configured | not_configured | not_implemented`, and the UI hides or labels unavailable features. See INTEGRATIONS.md.
+
+## Security architecture
+See SECURITY.md. Key layers: RLS, server-side zod validation, role checks in a DAL, approval gate, audit log, security headers, rate limits (Phase 6/17).
