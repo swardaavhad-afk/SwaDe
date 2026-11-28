@@ -9,6 +9,7 @@ import { serverEnv } from "@/lib/env";
 import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { systemWriter } from "@/server/system/admin-client";
+import { ensurePlan } from "@/server/plans/service";
 import { transitionPath } from "@/server/tasks/transitions";
 import { TASK_ASSISTANT_SYSTEM_PROMPT } from "./prompts";
 import type { AiCallMeta, ModelTier, StructuredResult } from "./provider";
@@ -272,6 +273,11 @@ export async function runAssistantTurn(userId: string, taskId: string): Promise<
       type: "assistant_turn",
       data: { missing: outcome.missing, model: result.meta.model },
     });
+  }
+  // Complete requirements → deterministic plan (no AI involved in the plan itself).
+  if (outcome.requirementsComplete) {
+    const planned = await ensurePlan(userId, taskId).catch(() => "failed" as const);
+    if (planned === "failed") console.error("[ai] planning after assistant turn failed");
   }
   return "replied";
 }

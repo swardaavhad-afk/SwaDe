@@ -75,3 +75,12 @@ All three migrations are applied. Run against the live Supabase project and a pr
 ### Not verified
 - A successful live AI reply (blocked by the Gemini project eligibility).
 - The sign-in journey at desktop width (the script is fixed at 390px).
+
+## Results: Phase 5 (verified live, 2026-11-28)
+| Check | Result |
+| --- | --- |
+| `vitest run` | ✅ 12 files, 147 tests. New `plans.test.ts` (29): template coverage, sequential positions, no done step without capability, approval for every high-risk step, approval before book/send/arrange, brief content, details-form validation, merge/clear semantics, quick-read seeding |
+| `eslint`, `next build` | ✅ clean |
+| `npm run test:rls` | ✅ **41/41** on the live project, incl. 9 plan checks (system-only writes, one active plan, owner consistency, no "done" without capability, high risk needs approval, users can't change step status, cross-user isolation) |
+| `npm run test:e2e-workspace` | ✅ **17/17** at 390px and 1280px: form prefill (Pune, ₹40,000, 3), budget validation, plan with honest labels, brief (not sent), plan v2 on edit, removing a required detail refused, then the earlier Phase 3 steps |
+| `npm run test:e2e-auth` | ✅ 15/15 (390px) |

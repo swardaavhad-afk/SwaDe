@@ -10,7 +10,8 @@ describe("quickRead — spec use cases", () => {
     expect(r.confidence).toBe("high");
     expect(r.detected.timing).toBe("tomorrow");
     expect(r.detected.location).toBe("near you");
-    expect(r.missing).toEqual([]);
+    // "Near me" isn't an address: the area/city is still needed.
+    expect(r.missing).toEqual(["location"]);
   });
 
   it("B: three painting quotations", () => {

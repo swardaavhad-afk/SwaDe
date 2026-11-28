@@ -4,11 +4,14 @@ import { buildIntroMessage } from "@/domain/tasks/intro-message";
 import { checkTransition } from "@/domain/tasks/state-machine";
 import { TERMINAL_STATES } from "@/domain/tasks/states";
 import { deriveTaskTitle } from "@/domain/tasks/title";
+import { seedRequirementsFromQuickRead } from "@/domain/plans/requirements-input";
+import { isPlannable } from "@/domain/plans/templates";
 import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { runAssistantTurn, type TurnStatus } from "@/server/ai/engine";
 import { isAiAvailable } from "@/server/ai/registry";
 import { systemWriter } from "@/server/system/admin-client";
+import { saveRequirements } from "./requirements";
 import { transitionTask } from "./transitions";
 
 /**
@@ -117,6 +120,19 @@ export async function createTask(userId: string, requestText: string): Promise<S
       metadata: { kind: "quick_read", engine: "rules", read: readJson },
     });
     if (replyErr) return internal("insert intro message", replyErr);
+
+    // Without an AI reply, start from what the rules picked up (only what the user wrote).
+    // This moves the task to "needs details" or straight to a plan if nothing is missing.
+    if (isPlannable(read.intent)) {
+      const seeded = await saveRequirements({
+        userId,
+        taskId: task.id,
+        next: () => seedRequirementsFromQuickRead(read),
+        actor: "system",
+        source: "quick_read",
+      });
+      if (!seeded.ok) console.error("[tasks] seeding requirements failed", seeded.code);
+    }
   }
 
   if (read.intent === "unsupported") {

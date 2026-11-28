@@ -10,6 +10,8 @@ export type TaskRow = Database["public"]["Tables"]["tasks"]["Row"];
 export type TaskListItem = Pick<TaskRow, "id" | "title" | "state" | "updated_at" | "created_at">;
 export type MessageRow = Database["public"]["Tables"]["task_messages"]["Row"];
 export type EventRow = Database["public"]["Tables"]["task_events"]["Row"];
+export type PlanRow = Database["public"]["Tables"]["task_plans"]["Row"];
+export type StepRow = Database["public"]["Tables"]["task_steps"]["Row"];
 
 const uuid = z.uuid();
 
@@ -28,6 +30,7 @@ export interface TaskDetail {
   task: TaskRow;
   messages: MessageRow[];
   events: EventRow[];
+  plan: (PlanRow & { steps: StepRow[] }) | null;
 }
 
 /** Returns null for malformed ids, missing tasks and other users' tasks (RLS). */
@@ -37,10 +40,20 @@ export const getMyTask = cache(async (taskId: string): Promise<TaskDetail | null
   const { data: task, error } = await supabase.from("tasks").select("*").eq("id", taskId).maybeSingle();
   if (error) throw new Error(`getMyTask failed: ${error.code}`);
   if (!task) return null;
-  const [messages, events] = await Promise.all([
+  const [messages, events, plan] = await Promise.all([
     supabase.from("task_messages").select("*").eq("task_id", taskId).order("created_at").limit(300),
     supabase.from("task_events").select("*").eq("task_id", taskId).order("created_at").limit(300),
+    supabase.from("task_plans").select("*").eq("task_id", taskId).eq("status", "active").maybeSingle(),
   ]);
   if (messages.error || events.error) throw new Error("getMyTask related rows failed");
-  return { task, messages: messages.data, events: events.data };
+  // PGRST205: plans table not migrated yet. Show the task without a plan rather than failing.
+  if (plan.error && plan.error.code !== "PGRST205") throw new Error("getMyTask plan failed");
+  if (plan.error) console.warn("[tasks] task_plans table missing: apply 20261128190000_task_plans.sql");
+  let activePlan: TaskDetail["plan"] = null;
+  if (plan.data) {
+    const { data: steps, error } = await supabase.from("task_steps").select("*").eq("plan_id", plan.data.id).order("position");
+    if (error) throw new Error("getMyTask steps failed");
+    activePlan = { ...plan.data, steps };
+  }
+  return { task, messages: messages.data, events: events.data, plan: activePlan };
 });

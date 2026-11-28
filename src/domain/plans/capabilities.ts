@@ -1,0 +1,55 @@
+import type { ActionKind } from "@/domain/approvals/risk";
+
+/**
+ * What SwaDe can actually do today, per step kind. The ONLY source of truth
+ * for a step's execution mode and availability: templates never mark a step
+ * available on their own. Update this table when a capability ships
+ * (e.g. provider discovery in Phase 7, assisted operations in Phase 10).
+ */
+
+export type ExecutionMode = "direct" | "assisted" | "guided" | "unsupported";
+export type Availability = "available" | "coming_soon" | "not_available";
+
+export const STEP_KINDS = [
+  "confirm_requirements",
+  "prepare_brief",
+  "check_support",
+  "find_providers",
+  "compare_options",
+  "approve",
+  "send_requests",
+  "collect_quotes",
+  "book",
+  "arrange",
+  "track",
+  "confirm_completion",
+  "feedback",
+] as const;
+export type StepKind = (typeof STEP_KINDS)[number];
+
+export interface Capability {
+  mode: ExecutionMode;
+  availability: Availability;
+  /** Which roadmap phase delivers it, for honest "coming soon" copy. */
+  arrivesIn: string | null;
+  action: ActionKind | null;
+}
+
+export const CAPABILITIES: Record<StepKind, Capability> = {
+  // Available now: SwaDe does these itself, with no external party involved.
+  confirm_requirements: { mode: "direct", availability: "available", arrivesIn: null, action: "organize_information" },
+  prepare_brief: { mode: "direct", availability: "available", arrivesIn: null, action: "prepare_quotation_request" },
+  check_support: { mode: "direct", availability: "available", arrivesIn: null, action: "organize_information" },
+  // Approval UI and records arrive with the execution engine.
+  approve: { mode: "direct", availability: "coming_soon", arrivesIn: "Approvals (Phase 6)", action: null },
+  // Need real providers / people: not available yet.
+  find_providers: { mode: "direct", availability: "not_available", arrivesIn: "Provider discovery (Phase 7)", action: "search" },
+  compare_options: { mode: "direct", availability: "not_available", arrivesIn: "Provider discovery (Phase 7)", action: "compare" },
+  send_requests: { mode: "assisted", availability: "coming_soon", arrivesIn: "Quotations (Phase 8)", action: "send_quotation_request" },
+  collect_quotes: { mode: "assisted", availability: "coming_soon", arrivesIn: "Quotations (Phase 8)", action: null },
+  book: { mode: "assisted", availability: "coming_soon", arrivesIn: "Booking (Phase 9)", action: "confirm_paid_booking" },
+  arrange: { mode: "assisted", availability: "coming_soon", arrivesIn: "SwaDe team operations (Phase 10)", action: "purchase_commitment" },
+  track: { mode: "assisted", availability: "coming_soon", arrivesIn: "Booking & operations (Phases 9–10)", action: null },
+  confirm_completion: { mode: "direct", availability: "coming_soon", arrivesIn: "Booking (Phase 9)", action: null },
+  feedback: { mode: "direct", availability: "coming_soon", arrivesIn: "Feedback (Phase 14)", action: null },
+};

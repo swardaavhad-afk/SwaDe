@@ -140,6 +140,72 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      task_plans: {
+        Row: {
+          id: string;
+          task_id: string;
+          user_id: string;
+          version: number;
+          template: string;
+          status: "active" | "superseded";
+          requirements: Json;
+          created_at: string;
+        };
+        Insert: {
+          task_id: string;
+          user_id: string;
+          version: number;
+          template: string;
+          status?: "active" | "superseded";
+          requirements: Json;
+        };
+        Update: { status?: "active" | "superseded" };
+        Relationships: [];
+      };
+      task_steps: {
+        Row: {
+          id: string;
+          plan_id: string;
+          task_id: string;
+          user_id: string;
+          position: number;
+          kind: string;
+          title: string;
+          description: string;
+          action_kind: string | null;
+          risk: "low" | "medium" | "high" | null;
+          requires_approval: boolean;
+          execution_mode: "direct" | "assisted" | "guided" | "unsupported";
+          availability: "available" | "coming_soon" | "not_available";
+          status: "pending" | "blocked" | "in_progress" | "done" | "skipped" | "failed";
+          depends_on: number[];
+          result: Json | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          plan_id: string;
+          task_id: string;
+          user_id: string;
+          position: number;
+          kind: string;
+          title: string;
+          description: string;
+          action_kind?: string | null;
+          risk?: "low" | "medium" | "high" | null;
+          requires_approval?: boolean;
+          execution_mode: "direct" | "assisted" | "guided" | "unsupported";
+          availability: "available" | "coming_soon" | "not_available";
+          status?: "pending" | "blocked" | "in_progress" | "done" | "skipped" | "failed";
+          depends_on?: number[];
+          result?: Json | null;
+        };
+        Update: {
+          status?: "pending" | "blocked" | "in_progress" | "done" | "skipped" | "failed";
+          result?: Json | null;
+        };
+        Relationships: [];
+      };
       ai_usage: {
         Row: {
           id: string;

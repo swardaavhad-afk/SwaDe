@@ -164,7 +164,8 @@ export function quickRead(input: string): QuickRead {
   }
 
   const have: Partial<Record<RequiredField, boolean>> = {
-    location: detected.location !== null,
+    // "near you" tells us the user is local, but SwaDe still needs the actual area/city.
+    location: detected.location !== null && detected.location !== "near you",
     timing: detected.timing !== null,
     budget: detected.budgetInr !== null,
     // Scope, addresses: can't reliably detect with rules; the assistant asks.

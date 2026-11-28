@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-11-28: Phase 5 verified live
+- Migration applied. RLS 41/41, workspace e2e 17/17 at 390px and 1280px, auth e2e 15/15.
+- e2e: new tasks now show "Needs a few details" (rules seed details and ask for the rest).
+
+## 2026-11-28: Phase 5 (task engine, code complete)
+
+### Added
+- Migration `20261128190000_task_plans.sql` (`task_plans`, `task_steps`, constraints, RLS).
+- `src/domain/plans/`: capability registry, deterministic templates, quotation brief, details-form schema and quick-read seeding (29 tests).
+- `src/server/plans/service.ts` (`ensurePlan`), `src/server/tasks/requirements.ts` (`saveRequirements`), `saveRequirementsAction`.
+- UI: "Add the missing details" form, plan view with honest step labels and the brief, "Edit details" → new plan version.
+- e2e planning steps and RLS plan checks.
+
+### Changed
+- New tasks without AI start from details found by the rules and move to "Needs a few details" (or straight to a plan).
+- The AI engine triggers planning when the conversation completes the details.
+- The rule-based read no longer treats "near me" as a location.
+- The task page degrades safely if the plans table isn't migrated yet.
+
+## 2026-11-28: Roadmap: Voice & Wake Word Assistant epic recorded
+- Added `docs/epics/VOICE_ASSISTANT.md` (vision, trigger prerequisites P1–P8, stages 0–6, Android/iOS considerations, privacy and legal risks, testing requirements, compatibility notes). Referenced from the implementation plan, backlog, decisions (D20), architecture and project status. No code changes.
+
 ## 2026-11-28: Gemini provider + live verification of Phases 3–4
 
 ### Added

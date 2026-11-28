@@ -24,7 +24,7 @@ export function buildIntroMessage(read: QuickRead): string {
 
   if (read.missing.length) {
     lines.push(`To get started, SwaDe will need: ${read.missing.map((f) => FIELD_LABELS[f].toLowerCase()).join("; ")}.`);
-    lines.push("You can add these details below now. They're saved on this task.");
+    lines.push("Add them with \"Add the missing details\" on this task, or write them below.");
   }
   lines.push("Nothing has been sent to any provider.");
   return lines.join("\n");

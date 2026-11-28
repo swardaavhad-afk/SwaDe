@@ -131,11 +131,13 @@ try {
       expect(t.includes("Painting"), "category not shown");
       expect(t.includes("Up to ₹40,000"), "budget chip missing");
       expect(t.includes("Quick read by rules, not AI"), "honesty note missing");
-      expect(t.includes("Request received"), "status badge missing");
+      // The rules found some details and the task now asks for the rest.
+      expect(t.includes("Needs a few details"), "status badge missing");
     }
     const { data } = await admin.from("tasks").select("state, intent, category").eq("id", taskId).single();
     expect(data.intent === "get_quotations" && data.category === "painting", JSON.stringify(data));
-    expect(AI_ON ? ["UNDERSTANDING", "NEEDS_INFORMATION"].includes(data.state) : data.state === "CREATED", `state ${data.state}`);
+    // Without AI the rules seed the details they found (Pune, ₹40,000, 3 quotes) and ask for the rest (scope).
+    expect(["UNDERSTANDING", "NEEDS_INFORMATION"].includes(data.state), `state ${data.state}`);
     const { data: ev } = await admin.from("task_events").select("type").eq("task_id", taskId);
     expect(ev.some((e) => e.type === "task_created"), "task_created event missing");
     await shot("02-task");
@@ -172,6 +174,75 @@ try {
     await setTextarea("#task-message", "    ");
     await submitTextarea("#task-message");
     await page.waitFor(`document.body.innerText.includes('Write a message first.')`, { label: "validation error" });
+  });
+
+  await step("details form shows what's missing, prefilled with what's known", async () => {
+    await page.goto(`${BASE}/app/tasks/${taskId}`);
+    await page.waitFor(`document.body.innerText.includes('Add the missing details')`, { label: "details form" });
+    const t = await page.text();
+    expect(t.includes("Needs a few details"), "status should be 'Needs a few details'");
+    expect(t.includes("what exactly needs doing"), "should say scope is missing");
+    expect((await page.eval(`document.querySelector('form [name=location]').value`)) === "Pune", "location not prefilled");
+    expect((await page.eval(`document.querySelector('form [name=budget_inr]').value`)) === "40000", "budget not prefilled");
+    await shot("03a-details-form");
+  });
+
+  await step("invalid details are rejected with field messages", async () => {
+    await page.fill("budget_inr", "lots");
+    await page.click("Save and plan");
+    await page.waitFor(`document.body.innerText.includes('Enter a budget in rupees')`, { label: "budget error" });
+  });
+
+  await step("completing the details builds an honest plan", async () => {
+    await page.fill("budget_inr", "40000");
+    await page.fill("scope", "2BHK, walls only, about 1,100 sq ft, two coats");
+    await page.click("Save and plan");
+    await page.waitFor(`document.body.innerText.includes('Prepare a quotation brief')`, { label: "plan", timeout: 30000 });
+    const t = await page.text();
+    expect(t.includes("Plan ready"), "status should be 'Plan ready'");
+    expect(t.includes("Needs your approval"), "approval steps not marked");
+    expect(t.includes("Not available yet"), "unavailable steps not labelled honestly");
+    expect(t.includes("Coming soon"), "coming-soon steps not labelled");
+    expect(t.includes("Your plan is ready"), "plan message missing");
+    const { data: task } = await admin.from("tasks").select("state, requirements_complete").eq("id", taskId).single();
+    expect(task.state === "PLANNED" && task.requirements_complete, JSON.stringify(task));
+    const { data: plans } = await admin.from("task_plans").select("id, version, status").eq("task_id", taskId);
+    expect(plans.length === 1 && plans[0].status === "active" && plans[0].version === 1, JSON.stringify(plans));
+    const { data: steps } = await admin.from("task_steps").select("kind, status, availability").eq("plan_id", plans[0].id);
+    expect(steps.every((st) => st.status !== "done" || st.availability === "available"), "a step is done without capability");
+    expect(steps.filter((st) => st.status === "done").map((st) => st.kind).sort().join() === "confirm_requirements,prepare_brief", "unexpected done steps");
+    await shot("03b-plan");
+  });
+
+  await step("the quotation brief contains only the user's details", async () => {
+    await page.eval(`[...document.querySelectorAll('details')].find(d => d.innerText.includes('View the brief')).open = true`);
+    const t = await page.text();
+    expect(t.includes("Quotation request: Painting"), "brief header");
+    expect(t.includes("Work needed: 2BHK, walls only"), "brief scope");
+    expect(t.includes("Not sent to anyone"), "brief must say it was not sent");
+  });
+
+  await step("editing details creates a new plan version", async () => {
+    await page.eval(`[...document.querySelectorAll('details')].find(d => d.innerText.includes('Edit details')).open = true`);
+    await page.eval(`(() => {
+      const form = [...document.querySelectorAll('details')].find(d => d.innerText.includes('Edit details')).querySelector('form');
+      const el = form.querySelector('[name=budget_inr]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '35000');
+      form.requestSubmit();
+    })()`);
+    await page.waitFor(`document.body.innerText.includes('version 2')`, { label: "plan version 2", timeout: 30000 });
+    const { data: plans } = await admin.from("task_plans").select("version, status").eq("task_id", taskId).order("version");
+    expect(plans.map((x) => `${x.version}:${x.status}`).join() === "1:superseded,2:active", JSON.stringify(plans));
+  });
+
+  await step("required details can't be removed once planned", async () => {
+    await page.eval(`(() => {
+      const form = [...document.querySelectorAll('details')].find(d => d.innerText.includes('Edit details')).querySelector('form');
+      const el = form.querySelector('[name=scope]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '');
+      form.requestSubmit();
+    })()`);
+    await page.waitFor(`document.body.innerText.includes('can be changed but not removed')`, { label: "removal refused" });
   });
 
   await step("emergency requests require confirmation before saving", async () => {

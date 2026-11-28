@@ -71,3 +71,19 @@
 
 ## D19: Circuit breakers instead of retry storms
 - **Why:** Retrying a 429 burns a small free quota and slows every request. A paused provider falls back to rule-based replies instantly, and the UI stops promising an assistant while it's paused.
+
+## D20: Voice & wake word is a gated future epic, native Android first
+- **Decision:** Record "SwaDe Voice & Wake Word Assistant" as a future epic ([docs/epics/VOICE_ASSISTANT.md](epics/VOICE_ASSISTANT.md)). Don't build it until prerequisites P1–P8 are met. Don't pick wake-word, STT or TTS technology before a measured evaluation (Stage 0).
+- **Why:** Hands-free execution only makes sense once SwaDe can actually execute tasks safely. Background listening needs native Android (the web/PWA can't listen in the background reliably). iOS restricts custom wake words. Always-on microphones carry high privacy, regulatory and Play-policy risk.
+- **Consequence now:** No architecture changes. Existing seams (single input path, speakable replies, message metadata, risk-based approvals, server-side redacted AI) keep future voice support compatible.
+
+## D21: A short details form alongside the conversation
+- **Decision:** Tasks show "Add the missing details" with only the required fields (plus optional budget and quote count), pre-filled from what's known.
+- **Why:** Planning shouldn't depend on AI being available or paid for. A 2–4 field form is faster than several chat turns, costs nothing, and gives validated data. The conversation stays for anything else.
+
+## D22: Deterministic plans with a capability registry
+- **Decision:** Plans come from fixed templates per intent. Each step's mode and availability come only from `capabilities.ts`. The DB refuses "done" without capability and high-risk without approval.
+- **Why:** The plan is what users trust most, so it must never overstate. Shipping a capability is a one-line, reviewable change.
+
+## D23: Plans are versioned, required details are edit-only after planning
+- **Why:** The state machine doesn't allow `PLANNED → NEEDS_INFORMATION`. Keeping a plan consistent with its details means edits create a new version, and removing a required detail is refused with an explanation.

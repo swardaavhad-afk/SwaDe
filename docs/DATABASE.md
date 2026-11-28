@@ -4,8 +4,9 @@
 | File | Contents | Applied to `hhlsidbenfiqmhekmzgb` |
 | --- | --- | --- |
 | `20261128120000_profiles_and_preferences.sql` | enums `user_role`, `preferred_language`. Tables `profiles`, `user_preferences`. `set_updated_at` and `handle_new_user` triggers. RLS policies. Column grants | ✅ 2026-11-28 (SQL Editor) |
-| `20261128150000_tasks_and_messages.sql` | enums `task_state`, `message_role`, `task_actor`. Tables `task_state_transitions` (seeded), `tasks`, `task_messages`, `task_events`. Triggers: insert forces `CREATED`, transition enforcement + `closed_at`, message owner/closed check, events append-only (updates). RLS + grants | ❌ not yet |
-| `20261128170000_ai_engine.sql` | `tasks.requirements`, `tasks.requirements_complete`, table `ai_usage` (server-only) | ❌ not yet |
+| `20261128150000_tasks_and_messages.sql` | enums `task_state`, `message_role`, `task_actor`. Tables `task_state_transitions` (seeded), `tasks`, `task_messages`, `task_events`. Triggers: insert forces `CREATED`, transition enforcement + `closed_at`, message owner/closed check, events append-only (updates). RLS + grants | ✅ 2026-11-28 |
+| `20261128170000_ai_engine.sql` | `tasks.requirements`, `tasks.requirements_complete`, table `ai_usage` (server-only) | ✅ 2026-11-28 |
+| `20261128190000_task_plans.sql` | enums `plan_status`, `execution_mode`, `step_availability`, `step_status`. Tables `task_plans`, `task_steps`. One-active-plan index, owner-consistency triggers, capability/approval CHECK constraints, RLS (owner read) | ✅ 2026-11-28 |
 
 **How to apply:** Supabase Dashboard → SQL Editor → paste the file → Run. (Or, once the Supabase CLI is linked: `npx supabase db push`.)
 Applied migrations are never edited. Changes go in a new file.
@@ -27,7 +28,13 @@ Applied migrations are never edited. Changes go in a new file.
 
 Rows for both tables are created by the `on_auth_user_created` trigger (`security definer`, empty `search_path`). Checked by `npm run test:rls` (13 checks).
 
-## Phase 3–4 tables (implemented, not yet applied)
+## Phase 5 tables
+| Table | Purpose | RLS / grants |
+| --- | --- | --- |
+| `task_plans` | Versioned plan per task: template id, status `active`/`superseded`, requirements snapshot. Unique `(task_id, version)`. At most one active plan per task | Owner select. No user writes |
+| `task_steps` | Ordered steps: kind, title, description, action_kind, risk, requires_approval, execution_mode, availability, status, depends_on, result (e.g. the brief). CHECK: `done`/`in_progress` only if `available`. CHECK: `risk = high` ⇒ `requires_approval` | Owner select. No user writes |
+
+## Phase 3–4 tables (applied)
 | Table | Purpose | RLS / grants |
 | --- | --- | --- |
 | `tasks` | One per request: title, request text, `state`, intent, category, quick read, requirements, requirements_complete, closed_at | Owner select. Owner insert of `user_id, title, request_text` only. No user update or delete |
@@ -37,7 +44,7 @@ Rows for both tables are created by the `on_auth_user_created` trigger (`securit
 | `ai_usage` | Per-call model, tier, outcome, tokens, cost (micro-USD), latency. No prompt text | No access for anon or authenticated (server only) |
 
 ## Planned (later phases)
-- **Phase 5**: `task_plans`, `task_steps`. **Later in 3.x**: `task_attachments` (private Storage bucket).
+- **Later in 3.x**: `task_attachments` (private Storage bucket).
 - **Phase 6**: `task_approvals` (mirrors `ApprovalRecord`), `tool_runs` (audit of every tool execution).
 - **Phases 7–9**: `providers`, `provider_services`, `provider_areas`, `provider_sources` (attribution), `quotations`, `quotation_items`, `bookings`, `booking_events`.
 - **Phases 10–11**: `operator_assignments`, `operator_notes`, `provider_documents` (private bucket), `provider_verifications`.

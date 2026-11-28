@@ -12,7 +12,19 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 4.v3 | Workspace e2e in AI mode + review 10+ real conversations for honesty and question quality | P0 | 4.v2 | Todo |
 | 4.v4 | Before real users: paid AI tier (Gemini paid or Anthropic) | P0 | launch | Todo |
 
-## Phase 3: Customer workspace (code complete)
+## Phase 5: Task engine (verified)
+| # | Task | Pri | Status |
+| --- | --- | --- | --- |
+| 5.v1 | Apply `20261128190000_task_plans.sql` | P0 | Done |
+| 5.v2 | `test:rls` + `test:e2e-workspace` at 390px and 1280px | P0 | Done (41/41, 17/17 ×2) |
+| 5.1 | Plans/steps migration with capability and approval constraints | — | Done (applied) |
+| 5.2 | Deterministic templates + capability registry + quotation brief | — | Done |
+| 5.3 | Details form + quick-read seeding + planning trigger (form, rules, AI) | — | Done |
+| 5.4 | Plan view, edit → new version, timeline events | — | Done |
+| 5.5 | Templates for shopping/travel/document/research intents (guided mode) | P3 | Todo |
+| 5.6 | Show plan history (superseded versions) | P3 | Todo |
+
+## Phase 3: Customer workspace (verified)
 | # | Task | Status |
 | --- | --- | --- |
 | 3.1 | Tasks, messages, events, transitions migration + trigger + RLS | Done (not applied) |
@@ -77,3 +89,17 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 - Phase 2 verified live (RLS 13/13, auth e2e 15/15).
 - Phase 0: repo, docs, domain core + 30 tests.
 - Phase 1: design system, public site, composer → `/start`, PWA manifest and icons, security headers.
+
+## Future epic: SwaDe Voice & Wake Word Assistant (not started, gated)
+Full plan: [docs/epics/VOICE_ASSISTANT.md](epics/VOICE_ASSISTANT.md). **Do not start until prerequisites P1–P8 are met.** When they are, say so explicitly in the development report and propose Stage 0.
+
+| # | Item | Pri | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| V.P | Prerequisites P1–P8 (AI live, task engine, execution + approvals, one real E2E workflow, notifications, security baseline, native-ready API, paid AI tier) | — | Phases 4–13, 17 | Not met (P2 met 2026-11-28) |
+| V.0 | Technical evaluation: wake-word approaches, STT/TTS for Indian English/Hindi/Hinglish, battery, licences, Play policy, legal. No library chosen before this | P1 (when triggered) | V.P | Not started |
+| V.1 | Push-to-talk in the existing app → same `createTask` / `addUserMessage` path | — | V.0 | Not started |
+| V.2 | Spoken replies + barge-in (foreground) | — | V.1 | Not started |
+| V.3 | Native Android shell on the stable API | — | V.0, P7 | Not started |
+| V.4 | Opt-in on-device "Hey SwaDe" wake word, OS-compliant foreground service, visible listening state | — | V.3 | Not started |
+| V.5 | Voice approvals: low/medium risk only, high risk needs biometric/PIN, enforced on the server | — | V.4, Phase 6 | Not started |
+| V.6 | iOS investigation (Siri / App Intents / Shortcuts, push-to-talk) | — | V.0 | Not started |

@@ -18,7 +18,7 @@ describe("buildIntroMessage", () => {
   });
 
   it("omits the missing section when nothing is missing", () => {
-    const msg = buildIntroMessage(quickRead("Find a reliable AC repair service near me for tomorrow"));
+    const msg = buildIntroMessage(quickRead("Find a reliable AC repair service in Pune for tomorrow"));
     expect(msg).not.toContain("will need");
   });
 });

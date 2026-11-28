@@ -23,6 +23,8 @@
 - **Service-role key (system writer):** used only through `systemWriter()` in `src/server/**`, to write system-authored records (assistant/system messages, task state, events, AI usage) after the DAL authenticated the user and an RLS-scoped read confirmed ownership. It is never used to read data for display. The DB trigger still enforces task transitions for it. Test scripts also use it to create and delete throwaway users.
 - Users can't forge assistant messages, change task state, write events or pick a task's initial state (RLS + column grants + triggers, covered by `test:rls`).
 - `ai_usage` stores no prompt or reply text.
+- Plans and steps are written only by the system writer. The DB prevents marking a step done without an available capability and prevents high-risk steps without approval, so even a server bug can't show fake progress.
+- The details form doesn't ask for contact details. Requirements sent to the AI still pass `redactForAi()`.
 - **Data sent to AI providers** is limited to this task's messages (newest within 12k chars), a factual state summary and the user's saved area/city. Never names, emails or account data. `redactForAi()` strips phone numbers, emails, Aadhaar, PAN, card numbers and UPI IDs from every message first (unit-tested).
 - **Gemini free tier is development-only:** its terms permit product-improvement use and human review of content. Gemini interactions are sent with `store: false`.
 - AI keys are server-only (`serverEnv()`, `server-only` modules, lazy imports). A build scan of `.next/static` found no keys, key names, AI SDKs or provider endpoints.

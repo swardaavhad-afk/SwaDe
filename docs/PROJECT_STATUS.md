@@ -6,11 +6,11 @@ _Last updated: 2026-11-28_
 
 | | |
 | --- | --- |
-| **Current phase** | Phase 3 (Customer workspace) **verified live**. Phase 4 (AI engine) verified for everything except a successful live AI reply |
+| **Current phase** | Phases 3 and 5 **verified live**. Phase 4 verified except a live AI reply. **Next: Phase 6 (execution engine and approvals)** |
 | **Why not fully verified** | The configured Gemini key's Google Cloud project is **not eligible for the Gemini free tier** (HTTP 403 from Google). The fallback path is verified live |
 | **Deployment** | Not deployed. Code on GitHub `swardaavhad-afk/SwaDe` (`main`). Phase 3–4 work is uncommitted |
 | **Live integrations** | Supabase project `hhlsidbenfiqmhekmzgb`: Auth + Postgres live, **all three migrations applied**. AI: `AI_PROVIDER=gemini` with a key, but Google rejects the project for the free tier (403). Anthropic adapter available as an alternative (no key). Everything else unconfigured |
-| **Tests** | 118 unit ✅ · lint ✅ · build ✅ · RLS 32/32 ✅ · auth e2e 15/15 ✅ (390px) · workspace e2e 12/12 ✅ at 390px and 1280px (AI configured but unavailable → honest fallback) |
+| **Tests** | 147 unit ✅ · lint ✅ · build ✅ · RLS 41/41 ✅ · auth e2e 15/15 ✅ (390px) · workspace e2e 17/17 ✅ at 390px and 1280px (AI configured but unavailable → honest fallback) |
 
 ## Completed
 
@@ -35,6 +35,13 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 - Migration `20261128170000_ai_engine.sql`: `tasks.requirements`, `tasks.requirements_complete`, `ai_usage` (tokens, cost, latency; no prompt text).
 - With AI off or failing, the workspace behaves exactly as Phase 3 (rule-based first reply) with an honest notice.
 
+### Phase 5: Task engine (verified live 2026-11-28)
+- Migration `20261128190000_task_plans.sql`: `task_plans` (versioned, one active per task, requirements snapshot) and `task_steps`. Constraints: no "done" step without an available capability, and high-risk steps always need approval. RLS: owner read only.
+- Deterministic plan templates (find & book, quotations, arrange, event) plus a capability registry that marks what SwaDe can do today. Done today: confirm requirements, the quotation/vendor brief, safeguards notes. Everything that needs providers is labelled "Coming soon" or "Not available yet". Approval steps come from the central risk table.
+- "Add the missing details" form on tasks (server-validated, no contact details), seeded from the rule-based read. Works without AI. AI-completed details trigger the same planner.
+- Task page: plan view (step status, who would do it, approval badges, "View the brief"), "Edit details" → new plan version, timeline events.
+- Fixes: "near me" no longer counts as a location in the rule-based read.
+
 ### AI providers: Gemini added (2026-11-28)
 - `AI_PROVIDER=gemini` + `GEMINI_API_KEY`: Google Gemini adapter (`@google/genai` 3.6.1, Interactions API, JSON-schema structured output re-validated with zod, `store: false`, 20 s timeout, no SDK retries, no automatic continuation). Models verified against Google's docs as Stable with a free tier: `gemini-3.5-flash-lite` (fast) and `gemini-3.8-flash` (smart).
 - Anthropic remains an optional provider. Adapters load lazily, so the unused SDK is never loaded.
@@ -51,6 +58,9 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 3. Recommended: switch Supabase email templates to `/auth/confirm` (INTEGRATIONS.md).
 4. Before real users: custom SMTP, legal review of privacy and terms, launch area decision.
 
+## Roadmap additions
+- **Future epic: SwaDe Voice & Wake Word Assistant** (recorded 2026-11-28, not started, gated on prerequisites P1–P8). See [epics/VOICE_ASSISTANT.md](epics/VOICE_ASSISTANT.md). Checked at the end of Phase 5: P2 (task lifecycle) is **met**. P1 and P3–P8 are not met, so not ready.
+
 ## Known issues / limitations
 - No offline service worker. No dark mode. No CSP yet.
 - Attachments (photos/documents) and voice input are not implemented (backlog). No control is shown for them.
@@ -62,4 +72,4 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 ## Next action
 1. Founder makes the Gemini project eligible (verify it, or enable billing). Then restart the server and run `npm run test:e2e-workspace`: it detects AI mode automatically. Review ~10 real conversations for honesty and question quality.
 2. Commit Phases 3–4 + Gemini (with founder approval).
-3. Phase 5: task engine (plans and steps from the requirements Phase 4 collects).
+3. Phase 6: execution engine and approvals (see IMPLEMENTATION_PLAN).

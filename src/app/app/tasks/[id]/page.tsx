@@ -5,11 +5,14 @@ import { CancelTask } from "@/components/workspace/cancel-task";
 import { ClearDraftOnMount } from "@/components/workspace/clear-draft";
 import { LocalTime } from "@/components/workspace/local-time";
 import { MessageComposer } from "@/components/workspace/message-composer";
+import { PlanView } from "@/components/workspace/plan-view";
+import { RequirementsForm, type RequirementKey } from "@/components/workspace/requirements-form";
 import { StateBadge } from "@/components/workspace/state-badge";
 import { Thread } from "@/components/workspace/thread";
 import { missingFields } from "@/domain/ai/turn-outcome";
 import { extractedRequirementsSchema, type ExtractedRequirements } from "@/domain/ai/turn-schema";
-import { FIELD_LABELS, INTENT_LABELS, INTENTS, type Intent } from "@/domain/intents/catalog";
+import { FIELD_LABELS, INTENT_LABELS, INTENT_REQUIREMENTS, INTENTS, type Intent, type RequiredField } from "@/domain/intents/catalog";
+import { isPlannable } from "@/domain/plans/templates";
 import { checkTransition } from "@/domain/tasks/state-machine";
 import { TASK_STATE_LABELS, TERMINAL_STATES } from "@/domain/tasks/states";
 import { isAiAvailable } from "@/server/ai/registry";
@@ -60,7 +63,8 @@ async function Task({ params }: { params: PageProps<"/app/tasks/[id]">["params"]
         </details>
 
         <div className="flex-1 px-4 py-8 sm:px-8">
-          <div className="mx-auto max-w-3xl">
+          <div className="mx-auto max-w-3xl space-y-8">
+            <WorkArea detail={detail} closed={closed} />
             <Thread messages={messages} />
           </div>
         </div>
@@ -94,8 +98,73 @@ async function Task({ params }: { params: PageProps<"/app/tasks/[id]">["params"]
   );
 }
 
+const FIELD_KEY: Record<RequiredField, RequirementKey> = {
+  location: "location",
+  timing: "timing",
+  scope: "scope",
+  pickup_address: "pickup_address",
+  drop_address: "drop_address",
+  budget: "budget_inr",
+};
+
+/** Which form fields a task type uses: its required fields, plus optional budget (and quote count for quotations). */
+function formFieldsFor(intent: Intent): { fields: RequirementKey[]; required: RequirementKey[] } {
+  const required = INTENT_REQUIREMENTS[intent].map((f) => FIELD_KEY[f]);
+  const fields = [...required];
+  if (!fields.includes("budget_inr")) fields.push("budget_inr");
+  if (intent === "get_quotations") fields.push("quantity");
+  return { fields, required };
+}
+
+/** Plan, or the short form for missing details, above the conversation. */
+function WorkArea({ detail, closed }: { detail: TaskDetail; closed: boolean }) {
+  const { task, plan } = detail;
+  const intent = INTENTS.includes(task.intent as Intent) ? (task.intent as Intent) : null;
+  if (!isPlannable(intent)) return plan ? <PlanView plan={plan} /> : null;
+
+  const req = extractedRequirementsSchema.safeParse(task.requirements);
+  const values = req.success ? req.data : {};
+  const { fields, required } = formFieldsFor(intent);
+  const missing = req.success ? missingFields(intent, req.data) : INTENT_REQUIREMENTS[intent];
+
+  if (!closed && !task.requirements_complete && !plan) {
+    return (
+      <section aria-labelledby="details-title" className="rounded-[1.25rem] bg-surface p-5 ring-1 ring-line sm:p-6">
+        <h2 id="details-title" className="text-base font-semibold text-ink">
+          Add the missing details
+        </h2>
+        <p className="mt-1 text-sm text-ink-muted">
+          SwaDe needs {missing.map((f) => FIELD_LABELS[f].toLowerCase()).join("; ")} to plan this task.
+        </p>
+        <div className="mt-4">
+          <RequirementsForm taskId={task.id} fields={fields} required={required} values={values} submitLabel="Save and plan" />
+        </div>
+      </section>
+    );
+  }
+
+  if (!plan) return null;
+  return (
+    <div className="space-y-3">
+      <PlanView plan={plan} />
+      {!closed ? (
+        <details className="rounded-[1.25rem] bg-surface ring-1 ring-line">
+          <summary className="cursor-pointer px-5 py-3 text-sm font-medium text-accent">Edit details</summary>
+          <div className="px-5 pb-5">
+            <p className="mb-4 text-sm text-ink-muted">Changing details updates the plan.</p>
+            <RequirementsForm taskId={task.id} fields={fields} required={required} values={values} submitLabel="Save changes" />
+          </div>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
 const EVENT_LABELS: Record<string, string> = {
   task_created: "Request saved",
+  requirements_updated: "Details updated by you",
+  plan_ready: "Plan ready",
+  plan_updated: "Plan updated",
   task_cancelled: "Cancelled by you",
   assistant_turn: "Updated by SwaDe's assistant",
   classification_started: "Reviewed",
@@ -145,8 +214,8 @@ function TaskDetails({ detail, ai }: { detail: TaskDetail; ai: boolean }) {
           <dt className="text-xs font-medium tracking-wide text-ink-subtle uppercase">How it&apos;s handled</dt>
           <dd className="mt-1 text-ink-muted">
             {ai
-              ? "SwaDe's assistant (AI) is collecting the details. No provider has been contacted. SwaDe doesn't act on tasks yet during early access."
-              : "Saved and tracked. No provider has been contacted. SwaDe doesn't act on tasks yet during early access."}
+              ? "SwaDe's assistant (AI) helps collect the details, then SwaDe builds a plan. No provider has been contacted. SwaDe doesn't act on tasks yet during early access."
+              : "Saved and tracked. Once the details are in, SwaDe builds a plan. No provider has been contacted. SwaDe doesn't act on tasks yet during early access."}
           </dd>
         </div>
         {req.success ? (

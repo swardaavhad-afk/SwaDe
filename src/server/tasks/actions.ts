@@ -5,7 +5,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { quickRead } from "@/domain/intents/quick-classifier";
 import { requestTextSchema } from "@/domain/requests/request-schema";
+import type { ExtractedRequirements } from "@/domain/ai/turn-schema";
+import { fieldErrors } from "@/domain/auth/schemas";
+import { requirementsInputSchema } from "@/domain/plans/requirements-input";
 import { requireOnboardedUser } from "@/server/auth/dal";
+import { fromForm, saveRequirements } from "./requirements";
 import { addUserMessage, cancelTask, createTask, LIMITS } from "./service";
 
 export type TaskFormState =
@@ -70,4 +74,46 @@ export async function cancelTaskAction(_prev: TaskFormState, formData: FormData)
   revalidatePath("/app", "layout"); // moves from Active to Closed in the sidebar
   refresh();
   return { status: "sent" };
+}
+
+const REQUIREMENT_FIELDS: (keyof ExtractedRequirements)[] = [
+  "location",
+  "timing",
+  "scope",
+  "pickup_address",
+  "drop_address",
+  "budget_inr",
+  "quantity",
+];
+
+export type RequirementsFormState =
+  | { status: "idle" }
+  | { status: "error"; message?: string; fields?: Record<string, string>; values?: Record<string, string> }
+  | { status: "saved"; missing: string[] };
+
+export async function saveRequirementsAction(
+  _prev: RequirementsFormState,
+  formData: FormData,
+): Promise<RequirementsFormState> {
+  const { user } = await requireOnboardedUser("/app");
+  const taskId = field(formData, "taskId");
+  if (!uuid.safeParse(taskId).success) return { status: "error", message: "We couldn't find that task." };
+
+  // Only fields actually rendered in the form are considered submitted.
+  const submitted = new Set(REQUIREMENT_FIELDS.filter((k) => formData.has(k)));
+  const raw = Object.fromEntries([...submitted].map((k) => [k, field(formData, k)]));
+  const parsed = requirementsInputSchema.safeParse(raw);
+  if (!parsed.success) return { status: "error", fields: fieldErrors(parsed.error), values: raw };
+
+  const result = await saveRequirements({
+    userId: user.id,
+    taskId,
+    next: fromForm(parsed.data, submitted),
+    actor: "user",
+    source: "form",
+  });
+  if (!result.ok) return { status: "error", message: result.message, values: raw };
+  revalidatePath("/app", "layout");
+  refresh();
+  return { status: "saved", missing: result.missing };
 }

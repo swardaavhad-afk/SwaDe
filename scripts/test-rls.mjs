@@ -179,6 +179,74 @@ try {
     const { data: evStill } = await admin.from("task_events").select("id").eq("id", ev.id).maybeSingle();
     check("users cannot delete task events", Boolean(evStill), evDelErr?.code);
 
+    // ------------------------------------------------------------ plans (Phase 5)
+    const { error: plansTableErr } = await admin.from("task_plans").select("id").limit(1);
+    if (plansTableErr?.code === "PGRST205") {
+      console.log("SKIP  plan checks: task_plans migration not applied yet");
+    } else {
+      const { data: openTask } = await a.client
+        .from("tasks")
+        .insert({ user_id: a.id, title: "Paint flat", request_text: "Paint my flat" })
+        .select("id")
+        .single();
+      const { data: plan, error: planErr } = await admin
+        .from("task_plans")
+        .insert({ task_id: openTask.id, user_id: a.id, version: 1, template: "test", requirements: {} })
+        .select("id")
+        .single();
+      check("system writer can create a plan", !planErr, planErr?.message);
+
+      const { error: userPlanErr } = await a.client
+        .from("task_plans")
+        .insert({ task_id: openTask.id, user_id: a.id, version: 2, template: "forged", requirements: {} });
+      check("users cannot create plans", Boolean(userPlanErr), userPlanErr?.code);
+
+      const { error: dupActiveErr } = await admin
+        .from("task_plans")
+        .insert({ task_id: openTask.id, user_id: a.id, version: 2, template: "test", requirements: {} });
+      check("only one active plan per task", dupActiveErr?.code === "23505", dupActiveErr?.code);
+
+      const { error: wrongOwnerErr } = await admin
+        .from("task_plans")
+        .insert({ task_id: openTask.id, user_id: b.id, version: 3, template: "test", requirements: {}, status: "superseded" });
+      check("plan owner must match task owner", Boolean(wrongOwnerErr), wrongOwnerErr?.code);
+
+      const step = {
+        plan_id: plan.id,
+        task_id: openTask.id,
+        user_id: a.id,
+        title: "Find providers",
+        description: "Look for providers",
+        kind: "find_providers",
+        execution_mode: "direct",
+      };
+      const { error: fakeDoneErr } = await admin
+        .from("task_steps")
+        .insert({ ...step, position: 1, availability: "not_available", status: "done" });
+      check("a step can't be done unless its capability is available", fakeDoneErr?.code === "23514", fakeDoneErr?.code);
+
+      const { error: unapprovedErr } = await admin
+        .from("task_steps")
+        .insert({ ...step, position: 2, kind: "book", availability: "coming_soon", risk: "high", requires_approval: false });
+      check("high-risk steps must require approval", unapprovedErr?.code === "23514", unapprovedErr?.code);
+
+      const { data: okStep, error: okStepErr } = await admin
+        .from("task_steps")
+        .insert({ ...step, position: 3, availability: "not_available" })
+        .select("id")
+        .single();
+      check("valid step inserts", !okStepErr, okStepErr?.message);
+
+      await a.client.from("task_steps").update({ status: "done" }).eq("id", okStep.id);
+      const { data: stepAfter } = await admin.from("task_steps").select("status").eq("id", okStep.id).single();
+      check("users cannot change step status", stepAfter.status === "pending");
+
+      const { data: ownPlan } = await a.client.from("task_plans").select("id").eq("id", plan.id);
+      const { data: otherPlan } = await b.client.from("task_plans").select("id").eq("id", plan.id);
+      const { data: otherSteps } = await b.client.from("task_steps").select("id").eq("plan_id", plan.id);
+      check("owner reads own plan; others cannot read plan or steps", ownPlan?.length === 1 && otherPlan?.length === 0 && otherSteps?.length === 0);
+    }
+
     const { data: anonTasks } = await anonClient.from("tasks").select("id");
     check("anonymous users read no tasks", !anonTasks || anonTasks.length === 0);
     void tasksTable;

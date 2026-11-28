@@ -140,7 +140,9 @@ function QuickReadCard({ read, fallback }: { read: QuickRead; fallback: string }
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-sm text-ink-muted">You can add these below now. They&apos;re saved on this task.</p>
+          <p className="mt-2 text-sm text-ink-muted">
+            Add them with <span className="font-medium text-ink">Add the missing details</span> on this task.
+          </p>
         </div>
       ) : null}
       <p className="mt-4 flex items-start gap-1.5 border-t border-line pt-3 text-xs text-ink-subtle">

@@ -19,6 +19,8 @@ All `next` values pass through `safeNextPath()` (same-site paths only). Email li
 | `createTaskAction` | Server action (onboarded user) | `request` (`requestTextSchema`), `notEmergency` | `emergency` (needs confirmation) or `error`, or redirect `/app/tasks/:id`. 20/h. Writes the task + user message (user client). Quick read, event and first reply (AI or rules) go through the system writer |
 | `addMessageAction` | Server action | `taskId` (uuid), `content` 1–2000 | `sent` or `error`. 60/h. Rejected on closed tasks. Triggers an AI turn when AI is configured |
 | `cancelTaskAction` | Server action | `taskId` | `sent` or `error`. Validated by `checkTransition` (user), compare-and-set on state, event + system message |
+| `saveRequirementsAction` | Server action | `taskId`, then only the rendered fields of `requirementsInputSchema` (location, timing, scope, pickup/drop, budget 100–1e7, quantity 1–10) | `saved` (with remaining missing fields) or `error` (field messages). Moves the task state, and plans when complete. Refuses removing required details after planning |
+| `ensurePlan` (internal) | Server function | userId, taskId | `created`, `updated`, `unchanged`, `not_ready`, `not_plannable` or `failed` |
 | `runAssistantTurn` (internal) | Server function | userId, taskId | `replied`, `unavailable`, `limit_task`, `limit_user`, `failed` or `skipped`. Never throws for AI errors |
 
 Reads (`listMyTasks`, `getMyTask`) use the RLS client. Unknown, malformed or foreign ids → `notFound()`.

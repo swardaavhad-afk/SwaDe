@@ -34,6 +34,11 @@ and any affected docs (ARCHITECTURE, DATABASE, API, SECURITY, TESTING, INTEGRATI
 - Budget-conscious: free tiers, no unnecessary API calls or dependencies.
 - Don't claim tests passed unless they were run.
 
+## Gated future epics
+- **SwaDe Voice & Wake Word Assistant** (`docs/epics/VOICE_ASSISTANT.md`): do NOT build, and don't redesign for it.
+  At the end of each phase, check its prerequisites P1–P8. When all are met, state explicitly in the development
+  report that the prerequisites for the SwaDe Voice & Wake Word Assistant have been met, and propose Stage 0.
+
 ## Next.js 16 notes (this repo)
 - `cacheComponents` + `partialPrefetching` are on. Reading `cookies()`/session must happen inside `<Suspense>`.
 - Middleware is called `proxy.ts` in Next 16.

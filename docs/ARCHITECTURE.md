@@ -82,3 +82,16 @@ Adapter interfaces per capability (payments, messaging, maps, email). `src/lib/i
 
 ## Security architecture
 See SECURITY.md. Key layers: RLS, server-side zod validation, role checks in a DAL, approval gate, audit log, security headers, rate limits (Phase 6/17).
+
+## Future voice input/output compatibility (no voice code yet)
+See [docs/epics/VOICE_ASSISTANT.md](epics/VOICE_ASSISTANT.md) §7. Constraints to keep while building other phases:
+- Keep **one server entry point per user action** (`createTask`, `addUserMessage`, future approval actions), so a voice transcript can reuse validation, limits, emergency handling, RLS and approvals.
+- Keep assistant replies **plain, short and speakable** (no markdown or lists in `reply`). Rich UI belongs in structured metadata.
+- Approval policies stay **server-side pure functions** over `riskOf()`, so a future "voice approval allowed?" rule can be added without trusting the client.
+- When a mobile client arrives, expose versioned, token-authenticated route handlers that call the same services (no duplicate business logic).
+
+## Task engine (Phase 5)
+- **Requirements** come from three sources, which all go through `saveRequirements()` (`src/server/tasks/requirements.ts`): the rule-based read at creation (seed), the "Add the missing details" form (user), and the AI engine (system). Missing fields are computed in code (`missingFields`). State moves through `planTransitions()`.
+- **Planner** (`src/server/plans/service.ts` → `ensurePlan`): when requirements are complete and the task is `UNDERSTANDING`/`PLANNED`, it builds a plan from a deterministic template (`src/domain/plans/templates.ts`). Idempotent via a stable hash of the requirements. Changed requirements create a new version and supersede the old one. The first plan moves `UNDERSTANDING → PLANNED`.
+- **Capability registry** (`src/domain/plans/capabilities.ts`) is the single source of each step's execution mode and availability. A capability becomes `available` only when it really works. The DB backs this with a CHECK.
+- **Approvals**: approval steps gate a specific `ActionKind`. Risk and `requiresApproval` come from `src/domain/approvals/risk.ts`. Phase 6 adds approval records and execution.
