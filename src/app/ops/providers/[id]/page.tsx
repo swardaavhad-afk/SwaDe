@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { AvailabilityControls } from "@/components/providers/availability-controls";
 import { ListingControls } from "@/components/providers/listing-controls";
+import { ReviewForm } from "@/components/providers/review-form";
+import { reviewOutstanding } from "@/domain/providers/portal";
 import { Badge } from "@/components/ui/badge";
 import { FormAlert } from "@/components/ui/field";
 import { Container } from "@/components/ui/container";
@@ -46,6 +48,13 @@ async function Review({
   return (
     <div className="space-y-6">
       {sp.created === "1" ? <FormAlert tone="accent">Provider saved as pending. Review the details, then list them.</FormAlert> : null}
+      {reviewOutstanding(p.events) ? (
+        <section className="space-y-3 rounded-[1.25rem] bg-amber-soft/60 p-5 ring-1 ring-amber/20" data-testid="review-needed">
+          <p className="text-sm font-semibold text-ink">Review needed: the provider added services or areas while listed</p>
+          <p className="text-sm text-ink-muted">Their listing stays live. Check the new services or areas with them, then record it.</p>
+          <ReviewForm providerId={p.id} />
+        </section>
+      ) : null}
       <div>
         <h1 className="font-display text-4xl text-ink">{p.business_name}</h1>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -122,10 +131,11 @@ async function Review({
         <ol className="mt-3 space-y-2 text-sm">
           {p.events.map((e) => (
             <li key={e.id} className="flex flex-wrap gap-x-2 text-ink">
-              <span className="font-medium">{e.type.replace("_", " ")}</span>
+              <span className="font-medium">{e.type.replace(/_/g, " ")}</span>
               <span className="text-ink-subtle">
                 by {e.actor_role} · <LocalTime iso={e.created_at} />
               </span>
+              {changedFields(e.data) ? <span className="basis-full text-xs text-ink-muted">Changed: {changedFields(e.data)}</span> : null}
             </li>
           ))}
         </ol>
@@ -141,4 +151,12 @@ function Item({ label, value, wide }: { label: string; value: string; wide?: boo
       <dd className="mt-0.5 break-words text-ink">{value}</dd>
     </div>
   );
+}
+
+/** "Changed: services, charges" for provider profile edits (field names only, no values). */
+function changedFields(data: unknown): string | null {
+  const d = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : null;
+  const fields = d && Array.isArray(d.fields) ? d.fields.filter((f): f is string => typeof f === "string") : [];
+  const added = d && Array.isArray(d.added_categories) && d.added_categories.length ? ` (added services: ${d.added_categories.join(", ")})` : "";
+  return fields.length ? `${fields.join(", ")}${added}` : null;
 }

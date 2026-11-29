@@ -183,3 +183,15 @@
 ## D47: Issues don't change task or booking states
 - **Decision:** Reporting or resolving an issue never moves the task or booking; it's a parallel case with its own lifecycle, linked to both.
 - **Why:** The booking lifecycle (Phase 9) stays predictable and verified; outcomes that need a booking change are a later, explicit capability.
+
+## D48: Providers edit their own profile, except name and phone
+- **Decision:** Providers self-edit everything customers see except the business name; the private phone number also changes only through the SwaDe team.
+- **Why:** Customers already hold quotes and bookings under that name, and the phone is how SwaDe reaches the provider; both need a human check.
+
+## D49: New services or areas stay live but get a team review
+- **Decision:** A listed provider who adds services or areas keeps their listing; the team is notified and records a review with a note.
+- **Why:** Providers shouldn't be taken offline for a routine change, but new services are where mistakes or misrepresentation would appear.
+
+## D50: Providers can pause and resume themselves, not override the team
+- **Decision:** A provider can take their listing out of new searches and bring it back; if the SwaDe team unlisted them, only the team can relist.
+- **Why:** Self-service for holidays or busy weeks, without letting a provider undo a moderation decision.

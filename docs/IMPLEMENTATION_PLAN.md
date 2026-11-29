@@ -16,7 +16,7 @@ Status: ✅ done · 🧪 built, awaiting live verification · 🔜 next · ⏳ l
 | 8 | Quotations | ✅ verified live 2026-11-28 (incl. "ask more providers") | Request brief, matching, sending with consent, recording responses, normalised comparison |
 | 9 | Booking | ✅ verified live 2026-11-29 | Booking lifecycle with provider confirmation, modification and cancellation (with approval) |
 | 10 | Human operations | ✅ verified live 2026-11-29 (issues, disputes, escalation, audit, evidence) | Ops queue, assignment, notes, escalation, audited operator actions, role checks |
-| 11 | Provider portal | ⏳ | Provider onboarding, profile, services, availability, quotes, bookings |
+| 11 | Provider portal | ✅ verified live 2026-11-29 (dashboard, profile self-edit, review flag, pause/resume) | Provider onboarding, profile, services, availability, quotes, bookings |
 | 12 | Payments and revenue | ⏳ | Razorpay sandbox, transactions, refunds, commission logic, subscription model |
 | 13 | Notifications | 🧪 in-app part pulled forward and verified live 2026-11-29. Email, live badge (Realtime) and push later | In-app (Supabase Realtime), email, push. SMS/WhatsApp abstraction only |
 | 14 | Feedback and trust | ⏳ | Verified reviews, moderation, provider verification workflow, disputes |

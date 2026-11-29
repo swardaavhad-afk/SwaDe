@@ -12,6 +12,17 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 4.v3 | Workspace e2e in AI mode + review 10+ real conversations for honesty and question quality | P0 | 4.v2 | Todo |
 | 4.v4 | Before real users: paid AI tier (Gemini paid or Anthropic) | P0 | launch | Todo |
 
+## Phase 11: Provider portal (verified live 2026-11-29)
+| # | Task | Pri | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| 11.1 | Provider dashboard: status, honest verification, availability, real counts | P0 | — | Done |
+| 11.2 | Profile self-edit (services, specialities, areas, base pin, radius, charges, hours…); name/phone via the team | P0 | — | Done (closes 7.6, 7.18) |
+| 11.3 | Review flag for new services/areas while listed + staff "Mark as reviewed" | P0 | — | Done |
+| 11.4 | Pause / resume own listing (not a team decision) | P0 | — | Done |
+| 11.5 | Request a business name / phone change in-app (today: contact the team) | P2 | — | Todo |
+| 11.6 | Weekly availability schedule (recurring hours) beyond "available now" | P2 | — | Todo |
+| 11.7 | Job history / earnings view (completed bookings, provider-stated final prices) | P3 | — | Todo |
+
 ## Phase 10: Human operations, issues and escalation (verified live 2026-11-29)
 | # | Task | Pri | Depends on | Status |
 | --- | --- | --- | --- | --- |
@@ -91,13 +102,13 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 7.12 | Notify customers when a provider for their requested service joins (needs notifications, Phase 13) | P2 | Phase 13 | Todo |
 | 7.13 | Admin editing of category request fields in the UI (today via SQL) | P3 | — | Todo |
 | 7.5 | Founder onboards first real Amrutdham providers across services (with consent) | P0 | 7.v1 | Todo |
-| 7.6 | Staff edit of provider details; provider self-edit (Phase 11 portal) | P2 | — | Todo |
+| 7.6 | Staff edit of provider details; provider self-edit (Phase 11 portal) | P2 | — | Provider self-edit done (Phase 11); staff edit Todo |
 | 7.7 | Map + distance (Leaflet/OSM, PostGIS; no paid APIs) | P1 | — | Done |
 | 7.14 | Location capture: device (permission on tap), map pin, area fallback; rounded; deleted on close | P0 | — | Done (not applied) |
 | 7.15 | `search_nearby_providers()` RPC, radius expansion, search wider, multi-factor ranking | P0 | — | Done (not applied) |
 | 7.16 | Explicit short-lived "available now" (provider self + staff), never stale | P0 | — | Done (not applied) |
 | 7.17 | Provider base pin, travel radius, accepts scheduling at onboarding | P1 | — | Done |
-| 7.18 | Provider self-edit of base location / radius (today: set at registration; staff via SQL) | P2 | Phase 11 | Todo |
+| 7.18 | Provider self-edit of base location / radius (today: set at registration; staff via SQL) | P2 | Phase 11 | Done (Phase 11) |
 | 7.19 | Switch tile provider before scale (OSM usage policy) | P2 | traffic | Todo |
 | 7.20 | Response reliability + feedback signals in ranking (once Phase 8/14 data exists) | P2 | Phases 8, 14 | Todo |
 
@@ -174,7 +185,7 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 2.12 | Google sign-in (only if founder configures OAuth) | P3 | founder | Todo |
 
 ## Carry-over / cross-cutting
-- **X.12 (P1) Planning latency** (first round done 2026-11-29: catalog cache, executor parallelism, request timing; remaining: one RPC per step or per plan, streaming the task page): "Save and plan" takes ~20–33 s. Batch the executor's loads (one RPC per step or one per plan), cache the catalog per request, run independent auto steps without re-loading the plan each time, and stream the page. Measure before/after.
+- **X.12 (P1) Planning latency.** First round (2026-11-29) cut Supabase requests per task creation 68.5 → 60.5 but wall time didn't measurably change (A/B 30.4 s vs 29.4 s median; network-bound). Remaining bottlenecks, by measured share: ~60 mostly **sequential** round trips of 150 ms–2 s each on this network (executor ≈ 6 per auto step × 3 steps; requirement save + state transitions + events ≈ 10; AI attempt path ≈ 6 when the breaker isn't paused; the redirect's task-page render ≈ 15). Next: (1) move planning off the request path (create the task, redirect at once, run auto steps in the background and stream results); (2) one Postgres function per step (claim + run inputs + done + audit in one call); (3) batch transition + event writes. Measure each with `scripts/diag/perf-ab.mjs`. "Save and plan" takes ~20–33 s. Batch the executor's loads (one RPC per step or one per plan), cache the catalog per request, run independent auto steps without re-loading the plan each time, and stream the page. Measure before/after.
 | Task | Pri | Phase |
 | --- | --- | --- |
 | Offline service worker for PWA (cache shell, offline page) | P2 | 3 |

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { fieldErrors } from "@/domain/auth/schemas";
 import { LISTING_STATUSES, selfProviderSchema, staffProviderSchema } from "@/domain/providers/schemas";
 import { requireOnboardedUser, requireStaff } from "@/server/auth/dal";
-import { createProviderByStaff, getOwnRegistration, selfRegisterProvider, setAvailability, setListingStatus } from "./service";
+import { createProviderByStaff, getOwnRegistration, getProviderForStaff, selfRegisterProvider, setAvailability, setListingStatus, providerEvent } from "./service";
 
 export type ProviderFormState =
   | { status: "idle" }
@@ -91,9 +91,9 @@ export async function selfRegisterAction(_prev: ProviderFormState, formData: For
       fields: r.field ? { [r.field]: r.message } : undefined,
       values: echo(raw),
     };
-  revalidatePath("/providers/join");
-  refresh();
-  return { status: "idle" };
+  revalidatePath("/providers", "layout");
+  // Registered: manage the (pending) listing from the dashboard, which shows "Under review".
+  redirect("/providers");
 }
 
 export type ListingFormState = { status: "idle" } | { status: "error"; message: string } | { status: "done" };
@@ -142,4 +142,19 @@ export async function setOwnAvailabilityAction(_prev: ListingFormState, formData
   revalidatePath("/providers/join");
   refresh();
   return r.ok ? { status: "done" } : { status: "error", message: r.message };
+}
+
+/** Staff: the provider's newly added services or areas have been checked (audited). */
+export async function markProfileReviewedAction(_prev: ListingFormState, formData: FormData): Promise<ListingFormState> {
+  const { user, role } = await requireStaff("/ops/providers");
+  const id = formData.get("providerId");
+  const note = formData.get("note");
+  if (typeof id !== "string" || !z.uuid().safeParse(id).success) return { status: "error", message: "Provider not found." };
+  if (typeof note !== "string" || note.trim().length < 5 || note.length > 500) return { status: "error", message: "Say what you checked (5–500 characters)." };
+  const p = await getProviderForStaff(id);
+  if (!p) return { status: "error", message: "Provider not found." };
+  await providerEvent(id, user.id, role, "profile_reviewed", { note: note.trim() });
+  revalidatePath("/ops", "layout");
+  refresh();
+  return { status: "done" };
 }

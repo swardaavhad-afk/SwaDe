@@ -24,7 +24,7 @@ export type ProviderRow = Database["public"]["Tables"]["providers"]["Row"];
 export type ServiceResult<T = null> = { ok: true; data: T } | { ok: false; message: string; field?: string };
 
 /** Categories must exist and be active; subcategories must be active and belong to a chosen category. */
-async function checkCatalog(
+export async function checkCatalog(
   categories: string[],
   subcategoryIds: string[],
 ): Promise<{ ok: true } | { ok: false; message: string; field: string }> {
@@ -50,13 +50,13 @@ async function checkCatalog(
   return { ok: true };
 }
 
-async function areaIdsFor(slugs: string[]): Promise<string[] | null> {
+export async function areaIdsFor(slugs: string[]): Promise<string[] | null> {
   const { data } = await systemWriter().from("service_areas").select("id, slug").in("slug", slugs).eq("active", true);
   if (!data || data.length !== new Set(slugs).size) return null;
   return data.map((a) => a.id);
 }
 
-async function event(
+export async function providerEvent(
   providerId: string,
   actorUserId: string | null,
   actorRole: "operator" | "admin" | "provider" | "system",
@@ -175,7 +175,7 @@ export async function createProviderByStaff(
     createdBy: staff.userId,
   });
   if (r.ok)
-    await event(r.data.id, staff.userId, staff.role, "created", {
+    await providerEvent(r.data.id, staff.userId, staff.role, "created", {
       source: input.source,
     });
   return r;
@@ -191,7 +191,7 @@ export async function selfRegisterProvider(userId: string, input: ProviderInput)
     ownerUserId: userId,
     createdBy: userId,
   });
-  if (r.ok) await event(r.data.id, userId, "provider", "self_registered");
+  if (r.ok) await providerEvent(r.data.id, userId, "provider", "self_registered");
   return r;
 }
 
@@ -223,7 +223,7 @@ export async function setListingStatus(
       ok: false,
       message: "This provider changed in the meantime. Refresh and try again.",
     };
-  await event(providerId, staff.userId, staff.role, `listing_${to}`, {
+  await providerEvent(providerId, staff.userId, staff.role, `listing_${to}`, {
     from: p.listing_status,
   });
   return { ok: true, data: null };
@@ -263,7 +263,7 @@ export async function setAvailability(
     console.error("[providers] availability failed", error.code);
     return { ok: false, message: "Couldn't update availability." };
   }
-  await event(providerId, actor.userId, actor.role, until ? "availability_confirmed" : "availability_cleared", until ? { hours } : null);
+  await providerEvent(providerId, actor.userId, actor.role, until ? "availability_confirmed" : "availability_cleared", until ? { hours } : null);
   return { ok: true, data: null };
 }
 

@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-11-29: Phase 11 regression verification and fixes
+### Fixed
+- Self-registration now redirects to the provider dashboard explicitly (it relied on a redirect thrown while refreshing `/providers/join`, which didn't navigate reliably).
+- Review notifications: staff are notified only when a review newly opens (repeated add/remove edits no longer notify every time).
+- Profile saves limited to 20 per provider per day.
+- "Mark as reviewed" checks the provider exists before reporting success.
+- `test:e2e-providers`: cleanup also removes businesses created by test accounts through the UI (a failed registration step had left one behind); registration now also asserts the redirect to the dashboard; "Search again" and registration waits 60 s.
+### Added
+- Diagnostics: `SWADE_TIMING=1` also logs network-level failures with their cause (e.g. `UND_ERR_CONNECT_TIMEOUT`, `ENOTFOUND`); `scripts/diag/net-monitor.mjs` (DNS + HTTPS monitor) and `scripts/diag/perf-ab.mjs` (A/B task-creation timing).
+
+## 2026-11-29: Phase 11 provider portal (verified live)
+### Added
+- `/providers` dashboard: listing status (incl. "Paused by you"), honest "not verified yet", available-now control, pause/resume, real counts (quote and booking requests to answer, active jobs + next visit, open issues).
+- `/providers/profile`: self-edit of services, specialities, areas, base pin, radius, charges, hours, languages, years, contact and email; business name and phone shown read-only (changed through the team).
+- Review flag when a listed provider adds services or areas (listing stays live; staff notified); staff provider page shows the changed fields and a "Mark as reviewed" form.
+- `src/domain/providers/portal.ts` (+10 unit tests), 2 RLS checks (no direct writes to `providers` / `provider_events`), `scripts/e2e-portal.mjs` (`npm run test:e2e-portal`).
+### Changed
+- Provider navigation: Business · Inbox · Profile · Notifications; `/providers/join` redirects registered providers to the dashboard; provider header scrolls on phones.
+
 ## 2026-11-29: Performance pass (X.12, first round)
 ### Changed
 - Catalog (categories, specialities, areas) cached per server process for 60 s and cleared immediately by admin catalog changes; the directory search uses it. One task creation previously re-read the catalog ~10 times; now it's read once per minute per instance.
@@ -8,7 +27,7 @@
 ### Added
 - `SWADE_TIMING=1` (server env, off by default): logs one line per Supabase request (method, path, status, ms; never bodies, headers or query values) to find latency.
 ### Measured
-- Same request, same machine: 13 s before, 9–11 s after (network-bound; Supabase round trips dominate). Regression: workspace 22/22, providers 23/23, bookings 9/9.
+- Controlled A/B (2026-11-29, `scripts/diag/perf-ab.mjs`, baseline `a0b488b` vs current, alternating, 1 warm-up + 4 rounds each): Supabase requests per task creation **68.5 → 60.5 (−12%)**, catalog reads **7 → 0–3**; wall time **30.4 s vs 29.4 s median — no measurable difference** (runs ranged 17.6–41.7 s on both builds; network latency dominates). The earlier "13 s → 9–11 s" came from uncontrolled single samples and is withdrawn. Regression: workspace 22/22, providers 23/23, bookings 9/9.
 
 ## 2026-11-29: Phase 10 human operations, issues, disputes and escalation (verified live)
 ### Added

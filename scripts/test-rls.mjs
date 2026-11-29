@@ -965,6 +965,20 @@ try {
       await admin.from("tasks").delete().eq("id", iTask.id); // cascade removes the issue history
       const { data: gone } = await admin.from("issue_messages").select("id").eq("issue_id", iss.id);
       check("deleting the task removes its issue history (cascade allowed)", (gone ?? []).length === 0);
+      // Provider portal (Phase 11): owners edit only through the server, never the table directly.
+      const { data: selfEdit, error: selfEditErr } = await b.client
+        .from("providers")
+        .update({ description: "Self-edited (test data)", listing_status: "listed", verification_status: "verified" })
+        .eq("id", ownedProv.id)
+        .select("id");
+      const { data: afterSelf } = await admin.from("providers").select("description, listing_status, verification_status").eq("id", ownedProv.id).single();
+      check(
+        "providers can't update their own row directly (listing, verification or profile)",
+        (Boolean(selfEditErr) || !selfEdit || selfEdit.length === 0) && afterSelf.description !== "Self-edited (test data)" && afterSelf.verification_status !== "verified",
+        selfEditErr?.code,
+      );
+      const { error: selfEventErr } = await b.client.from("provider_events").insert({ provider_id: ownedProv.id, actor_role: "provider", type: "listing_paused_by_provider" });
+      check("providers can't forge their own history events", Boolean(selfEventErr), selfEventErr?.code);
       await admin.from("providers").delete().eq("id", ownedProv.id);
     }
 

@@ -646,13 +646,24 @@ export interface Database {
           listed_at?: string | null;
           available_until?: string | null;
           availability_confirmed_by?: "provider" | "staff" | null;
+          // Provider portal (Phase 11): self-editable profile fields.
+          contact_name?: string | null;
+          email?: string | null;
+          description?: string | null;
+          languages?: string[];
+          years_in_business?: number | null;
+          working_hours?: string | null;
+          base_lat?: number | null;
+          base_lng?: number | null;
+          service_radius_km?: number | null;
+          accepts_scheduling?: boolean;
         };
         Relationships: [];
       };
       provider_services: {
         Row: { provider_id: string; category_id: string; details: string | null };
         Insert: { provider_id: string; category_id: string; details?: string | null };
-        Update: never;
+        Update: { details?: string | null };
         Relationships: [];
       };
       provider_areas: {

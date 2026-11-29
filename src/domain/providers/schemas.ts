@@ -116,7 +116,7 @@ export const providerInputSchema = z.object({
 });
 
 /** Both coordinates or neither, within range; rounded to 5 decimals. */
-function withBase<T extends { baseLat?: string; baseLng?: string }>(v: T, ctx: z.RefinementCtx) {
+export function withBase<T extends { baseLat?: string; baseLng?: string }>(v: T, ctx: z.RefinementCtx) {
   const lat = v.baseLat?.trim() ?? "";
   const lng = v.baseLng?.trim() ?? "";
   if (!lat && !lng) return { ...v, base: null };

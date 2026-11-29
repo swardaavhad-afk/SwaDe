@@ -10,15 +10,18 @@ export default function ProviderLayout({ children }: LayoutProps<"/">) {
     <div className="flex flex-1 flex-col">
       <header className="border-b border-line">
         <Container className="flex h-14 items-center justify-between gap-4">
-          <Link href="/" aria-label="SwaDe home">
+          <Link href="/" aria-label="SwaDe home" className="shrink-0">
             <Logo />
           </Link>
-          <nav aria-label="Provider" className="flex items-center gap-1 text-sm">
+          <nav aria-label="Provider" className="-mr-2 flex min-w-0 items-center gap-1 overflow-x-auto pr-2 text-sm whitespace-nowrap">
+            <Link href="/providers" className="rounded-full px-3 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
+              Business
+            </Link>
             <Link href="/providers/inbox" className="rounded-full px-3 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
               Inbox
             </Link>
-            <Link href="/providers/join" className="rounded-full px-3 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
-              My listing
+            <Link href="/providers/profile" className="rounded-full px-3 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
+              Profile
             </Link>
             <Link href="/app/notifications" className="rounded-full px-3 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
               Notifications

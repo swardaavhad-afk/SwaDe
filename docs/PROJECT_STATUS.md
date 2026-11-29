@@ -6,13 +6,19 @@ _Last updated: 2026-11-28 (end of Phase 8)_
 
 | | |
 | --- | --- |
-| **Current phase** | **Phase 10 (human operations, issues, disputes, escalation) verified live 2026-11-29.** Phases 3, 5–9 and in-app notifications verified live. Phase 4 verified except a live AI reply |
+| **Current phase** | **Phase 11 (provider portal) verified live 2026-11-29**, after a performance pass. Phases 3, 5–10 and in-app notifications verified live. Phase 4 verified except a live AI reply |
 | **Why not fully verified** | The configured Gemini key's Google Cloud project is **not eligible for the Gemini free tier** (HTTP 403 from Google). The fallback path is verified live |
 | **Deployment** | Not deployed. Phase 8 committed locally on `main` (`37580c7`, not pushed). Phase 9 uncommitted |
 | **Live integrations** | Supabase project `hhlsidbenfiqmhekmzgb`: Auth + Postgres + PostGIS live, **all 10 migrations applied** (latest `20261129150000_quote_rounds.sql`). AI: `AI_PROVIDER=gemini` with a key, but Google rejects the project for the free tier (403). Anthropic adapter available as an alternative (no key). Everything else unconfigured |
-| **Tests** | 281 unit ✅ · typecheck ✅ · lint ✅ · build ✅ · RLS **171/171** ✅ · e2e: issues 10/10 (390, 1280), bookings 9/9, quotes 11/11, providers 23/23, workspace 22/22 |
+| **Tests** | 291 unit ✅ · typecheck ✅ · lint ✅ · build ✅ · RLS **173/173** ✅ · e2e: portal 8/8 (390, 1280), issues 10/10, bookings 9/9, providers 23/23, quotes 11/11, workspace 22/22 |
 
 ## Completed
+
+### Phase 11: Provider portal (verified live 2026-11-29)
+- `/providers` dashboard (status, "not verified yet", available now, pause/resume, real counts), `/providers/profile` self-edit (everything customers see except business name and phone), staff review of newly added services/areas, team decisions can't be undone by the provider (D48–D50).
+
+### Performance pass (2026-11-29)
+- Catalog cache (60 s, cleared on admin changes), executor parallelism, deduplicated unread count, `SWADE_TIMING=1` request logging. Controlled A/B (2026-11-29, `scripts/diag/perf-ab.mjs`, baseline `a0b488b` vs current, alternating, 1 warm-up + 4 rounds each): Supabase requests per task creation **68.5 → 60.5 (−12%)**, catalog reads **7 → 0–3**; wall time **30.4 s vs 29.4 s median — no measurable difference** (runs ranged 17.6–41.7 s on both builds; network latency dominates). The earlier "13 s → 9–11 s" came from uncontrolled single samples and is withdrawn.
 
 ### Phase 10: Human operations, issues, disputes and escalation (verified live 2026-11-29)
 - Customers and providers report problems on a task or booking (work not done, incomplete, poor quality, no-shows, delays, cancellations, pricing, conduct, safety, other), with optional photos (private bucket, signed URLs) and contact details stripped. Safety reports are urgent with "call 112" guidance.
@@ -117,4 +123,4 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 4. Next phase: notifications (Phase 13, pulled forward: providers aren't told about requests or bookings yet), then human operations (Phase 10).
 
 ## Next recommended phase
-**Phase 11 (provider portal), with a performance pass first.** Providers can't yet edit their profile, base location, radius or services after registering (backlog 7.6, 7.18), and booking and issue flows now depend on them keeping that current. Before it: task creation takes ~30 s+ (X.12, sequential executor round trips), which slows every user and every test. Email notifications (needs a sending-service key from the founder) can run alongside.
+**Phase 13 completion (email notifications) and Phase 14 (feedback and trust).** Providers and customers only learn about requests, bookings and issues inside the app; email needs a sending service (founder: sign up for e.g. Resend's free tier and add the key). Phase 14 adds verified reviews after completed bookings and the provider verification workflow, which the portal and search already have honest placeholders for.

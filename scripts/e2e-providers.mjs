@@ -202,7 +202,8 @@ try {
     await cPage.goto(`${BASE}/app/tasks/${taskId}`);
     await cPage.waitFor(`document.body.innerText.includes('Search again')`);
     await cPage.click("Search again");
-    await cPage.waitFor(`document.body.innerText.includes(${JSON.stringify(staffName)})`, { label: "new provider found", timeout: 30000 });
+    // Re-runs the audited search + comparison (~17 s typical here): allow for latency spikes.
+    await cPage.waitFor(`document.body.innerText.includes(${JSON.stringify(staffName)})`, { label: "new provider found", timeout: 60000 });
   });
 
   // --------------------------------------------------------- self-registration
@@ -225,7 +226,8 @@ try {
     await tick(aPage, "categories", "plumbing");
     await aPage.eval(`document.querySelector('form [name=consent]').click()`);
     await aPage.click("Register my business");
-    await aPage.waitFor(`document.body.innerText.includes('Under review')`, { label: "under review", timeout: 30000 });
+    // Registration redirects to the provider dashboard, which shows the pending status.
+    await aPage.waitFor(`location.pathname === '/providers' && document.body.innerText.includes('Under review')`, { label: "under review", timeout: 60000 });
     const { data } = await admin.from("providers").select("id, listing_status, source, owner_user_id").eq("owner_user_id", applicant.id).single();
     providerIds.push(data.id);
     expect(data.listing_status === "pending" && data.source === "self_registration", JSON.stringify(data));
@@ -459,6 +461,8 @@ try {
 } finally {
   for (const p of pages) await p.close().catch(() => {});
   if (providerIds.length) await admin.from("providers").delete().in("id", providerIds);
+  // Also any business a test account created through the UI, even if its step failed before recording the id.
+  if (users.length) await admin.from("providers").delete().in("owner_user_id", users);
   if (areaIds.length) await admin.from("service_areas").delete().in("id", areaIds);
   for (const id of users) {
     const { error } = await admin.auth.admin.deleteUser(id);

@@ -192,3 +192,37 @@ Found by these runs and fixed: quotation-only / errand / event plans showed "Tra
 | Regression on the Phase 10 build | ✅ bookings 9/9, workspace 22/22, providers 23/23, quotes 11/11 (390px) |
 
 Fixed during verification: the ops header overflowed at 390px (now scrolls); the e2e SLA check compared server and DB clocks exactly (now ±10 s); the CDP driver's page-load wait was raised to 45 s (Supabase latency spikes made 15 s page loads flaky; no assertion changed).
+
+## Results: Phase 11 provider portal (2026-11-29)
+| Check | Result |
+| --- | --- |
+| `npm run check` | ✅ 291 unit tests (20 files); new `portal.test.ts` (10): profile diff, review rule, pause/resume incl. team decisions and forged events, review outstanding, schema refuses name/phone/consent and needs a service, an area and a valid pin |
+| `npm run test:rls` | ✅ 173/173 (+2: providers can't update their own row or forge history events) |
+| `npm run test:e2e-portal` | ✅ 8/8 at 390px and 1280px: dashboard status + real count; join redirect; name/phone read-only, invalid edit refused; edit with a new service flagged and staff notified, name/phone unchanged; staff see changed fields and record the review; pause (availability cleared) + resume; team unlisting can't be undone; a non-provider sees no provider data |
+| Regression | ✅ providers, bookings, issues (390px) |
+
+Performance pass: workspace 22/22, providers 23/23, bookings 9/9 on the optimised build.
+
+## Phase 11 regression verification (2026-11-29)
+Final build (after the fixes below), with `SWADE_TIMING=1` failure logging and `scripts/diag/net-monitor.mjs` running alongside:
+
+| Journey | 390px | 1280px |
+| --- | --- | --- |
+| `test:e2e-providers` | ✅ 23/23 | ✅ 23/23 |
+| `test:e2e-portal` | ✅ 8/8 | ✅ 8/8 |
+| `test:e2e-issues` | ✅ 10/10 | ✅ 10/10 (earlier run, same code paths) |
+| `test:e2e-bookings` | ✅ 9/9 | ✅ 9/9 |
+| `test:e2e-quotes` | ✅ 11/11 | — |
+| `test:e2e-workspace` | ✅ 22/22 | — |
+
+`npm run check` 291/291, `npm run test:rls` 173/173, typecheck, lint, build ✅. Every journey left **0** test providers and **0** test accounts (checked after each run).
+
+### Failures investigated (first verification round)
+| Failure | Cause | Evidence | Action |
+| --- | --- | --- | --- |
+| providers @1280: registration "Under review" timeout + 1 leftover provider | Latency spike: three consecutive server requests took 8.7 / 8.7 / 9.5 s; the action still completed and the dashboard rendered. The leftover was a **test bug** (id recorded only after the wait) | Server request log | Cleanup by owner; waits 60 s; explicit redirect in the action |
+| providers @1280: "Search again" timeout | Same latency window; step needs ~17 s normally | Server request log | Wait 60 s |
+| portal @1280: sign-in timeout | **Infrastructure**: `POST /auth/v1/token` failed `UND_ERR_CONNECT_TIMEOUT` after 10.6 s | Server log + monitor (connect timeouts 13:23–13:26 UTC) | Re-run passed |
+| issues @390: sign-in + reply timeouts | **Infrastructure**: auth token and storage URL signing `UND_ERR_CONNECT_TIMEOUT` (10.6–10.7 s) | Server log + monitor (slow DNS 3–5 s, `ECONNRESET`, 13:37–13:41 UTC) | Re-run passed |
+
+**Connectivity diagnosis:** DNS is served by `10.227.228.106` (a local router/hotspot). Between failures DNS resolves in ~1 ms and HTTPS in ~80 ms, but in bursts the monitor sees 3–5 s DNS lookups, connect timeouts and connection resets, and the server sees the same connect timeouts. Supabase itself responded normally (no 5xx, no auth/config errors), and the same requests succeed on retry. Conclusion: an **external connectivity** problem on this machine's network, not Supabase configuration, environment variables or the test runner. No `ENOTFOUND` was captured in this window (failures were connect timeouts/resets); earlier `fetch failed` errors are consistent with the same bursts.

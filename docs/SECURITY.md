@@ -67,3 +67,8 @@
 - Uploads: magic-byte type check (JPEG/PNG/WebP only; SVG, HTML, PDF and GIF refused), ≤ 3 MB, ≤ 3 per submission and 10 per person per issue; server-generated paths (DB regex); private bucket, no client storage policies; 2-minute signed URLs after authorisation. `serverActions.bodySizeLimit` is 10 MB for this.
 - Abuse: 5 reports/day, 30 messages/hour, one open report per booking per side, duplicate redirect.
 - Audit: every staff action is an append-only `issue_events` row with the actor's id.
+
+## Provider portal (Phase 11)
+- Providers can't write `providers` or `provider_events` from the client (RLS checks); every self-service change goes through the server after resolving the business owned by the signed-in user.
+- Business name and phone aren't self-editable; listing decisions by the team can't be undone by the provider; verification can't be set by anyone until Phase 14 (DB).
+- Profile history records changed field names, not values. Profile saves are limited to 20 per provider per day; staff review notifications go out only when a review newly opens.
