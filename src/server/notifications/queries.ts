@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /** The signed-in user's notifications, read with their own session (RLS: recipient only). */
@@ -14,11 +15,12 @@ export interface NotificationRow {
   created_at: string;
 }
 
-export async function unreadCount(): Promise<number> {
+/** Deduplicated per render: the sidebar, the mobile bell and the provider header all show it. */
+export const unreadCount = cache(async (): Promise<number> => {
   const supabase = await createSupabaseServerClient();
   const { count, error } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
   return error ? 0 : (count ?? 0); // before the migration: none
-}
+});
 
 export async function listMine(limit = 50): Promise<NotificationRow[]> {
   const supabase = await createSupabaseServerClient();

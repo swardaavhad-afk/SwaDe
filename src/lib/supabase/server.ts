@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import type { Database } from "./database.types";
 import { supabaseConfig } from "./config";
+import { timedFetch } from "./timed-fetch";
 
 /**
  * Supabase client bound to the current user's session cookies.
@@ -18,7 +19,9 @@ export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
   const config = supabaseConfig();
   if (!config) throw new Error("Supabase is not configured");
+  const fetchImpl = timedFetch("user");
   return createServerClient<Database>(config.url, config.anonKey, {
+    ...(fetchImpl ? { global: { fetch: fetchImpl } } : {}),
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (toSet) => {

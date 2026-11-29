@@ -174,7 +174,7 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 2.12 | Google sign-in (only if founder configures OAuth) | P3 | founder | Todo |
 
 ## Carry-over / cross-cutting
-- **X.12 (P1) Planning latency:** "Save and plan" takes ~20–33 s. Batch the executor's loads (one RPC per step or one per plan), cache the catalog per request, run independent auto steps without re-loading the plan each time, and stream the page. Measure before/after.
+- **X.12 (P1) Planning latency** (first round done 2026-11-29: catalog cache, executor parallelism, request timing; remaining: one RPC per step or per plan, streaming the task page): "Save and plan" takes ~20–33 s. Batch the executor's loads (one RPC per step or one per plan), cache the catalog per request, run independent auto steps without re-loading the plan each time, and stream the page. Measure before/after.
 | Task | Pri | Phase |
 | --- | --- | --- |
 | Offline service worker for PWA (cache shell, offline page) | P2 | 3 |

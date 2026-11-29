@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-29: Performance pass (X.12, first round)
+### Changed
+- Catalog (categories, specialities, areas) cached per server process for 60 s and cleared immediately by admin catalog changes; the directory search uses it. One task creation previously re-read the catalog ~10 times; now it's read once per minute per instance.
+- Executor: a step's read-only inputs load while the step is claimed; consuming the approval and writing the audit row run together after the step is done. Ordering guarantees unchanged (the claim still gates execution; side effects still precede "done").
+- Unread notification count deduplicated per render (sidebar, mobile bell, provider header).
+### Added
+- `SWADE_TIMING=1` (server env, off by default): logs one line per Supabase request (method, path, status, ms; never bodies, headers or query values) to find latency.
+### Measured
+- Same request, same machine: 13 s before, 9–11 s after (network-bound; Supabase round trips dominate). Regression: workspace 22/22, providers 23/23, bookings 9/9.
+
 ## 2026-11-29: Phase 10 human operations, issues, disputes and escalation (verified live)
 ### Added
 - Migration `20261129210000_issues.sql`: `issues`, `issue_messages`, `issue_events`, `issue_evidence`, guards (reporter identity, booking/task consistency, status machine, outcome required, immutability, closed frozen), append-only history, `is_issue_party()`, RLS + column grants, private `issue-evidence` bucket.

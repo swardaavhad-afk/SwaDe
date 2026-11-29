@@ -19,7 +19,23 @@ export interface CatalogCategory {
   subcategories: { id: string; slug: string; label: string; active: boolean }[];
 }
 
-export const listCategories = cache(async (opts: { activeOnly?: boolean } = {}): Promise<CatalogCategory[]> => {
+/**
+ * The catalog is the same for every signed-in user (RLS: readable by all
+ * authenticated users) and changes rarely, so it's cached per server process
+ * for a short time. Admin changes below clear it at once; other instances
+ * pick changes up within CATALOG_TTL_MS.
+ */
+const CATALOG_TTL_MS = 60_000;
+let categoriesCache: { at: number; data: CatalogCategory[] } | null = null;
+let areasCache: { at: number; data: AreaRow[] } | null = null;
+
+export function invalidateCatalog() {
+  categoriesCache = null;
+  areasCache = null;
+}
+
+async function allCategories(): Promise<CatalogCategory[]> {
+  if (categoriesCache && Date.now() - categoriesCache.at < CATALOG_TTL_MS) return categoriesCache.data;
   const supabase = await createSupabaseServerClient();
   const [{ data: cats, error }, { data: subs }] = await Promise.all([
     supabase.from("service_categories").select("id, label, description, active, sort, request_fields").order("sort"),
@@ -30,18 +46,25 @@ export const listCategories = cache(async (opts: { activeOnly?: boolean } = {}):
     if (error.code !== "PGRST205") console.error("[catalog] list failed", error.code);
     return [];
   }
-  return (cats ?? [])
-    .filter((c) => !opts.activeOnly || c.active)
-    .map((c) => ({
-      id: c.id,
-      label: c.label,
-      description: c.description,
-      active: c.active,
-      fields: parseRequestFields(c.request_fields),
-      subcategories: (subs ?? [])
-        .filter((s) => s.category_id === c.id && (!opts.activeOnly || s.active))
-        .map((s) => ({ id: s.id, slug: s.slug, label: s.label, active: s.active })),
-    }));
+  if (!cats || cats.length === 0) return []; // never cache an empty read (e.g. a session without access)
+  const data = cats.map((c) => ({
+    id: c.id,
+    label: c.label,
+    description: c.description,
+    active: c.active,
+    fields: parseRequestFields(c.request_fields),
+    subcategories: (subs ?? [])
+      .filter((sub) => sub.category_id === c.id)
+      .map((sub) => ({ id: sub.id, slug: sub.slug, label: sub.label, active: sub.active })),
+  }));
+  categoriesCache = { at: Date.now(), data };
+  return data;
+}
+
+export const listCategories = cache(async (opts: { activeOnly?: boolean } = {}): Promise<CatalogCategory[]> => {
+  const all = await allCategories();
+  if (!opts.activeOnly) return all;
+  return all.filter((c) => c.active).map((c) => ({ ...c, subcategories: c.subcategories.filter((sub) => sub.active) }));
 });
 
 export async function getCategory(id: string | null): Promise<CatalogCategory | null> {
@@ -49,11 +72,15 @@ export async function getCategory(id: string | null): Promise<CatalogCategory | 
   return (await listCategories()).find((c) => c.id === id) ?? null;
 }
 
-export const listAreas = cache(async () => {
+type AreaRow = { id: string; slug: string; locality: string; city: string; state: string; center_lat: number | null; center_lng: number | null; radius_km: number | null; active: boolean };
+
+export const listAreas = cache(async (): Promise<AreaRow[]> => {
+  if (areasCache && Date.now() - areasCache.at < CATALOG_TTL_MS) return areasCache.data;
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.from("service_areas").select("id, slug, locality, city, state, center_lat, center_lng, radius_km, active").order("city").order("locality");
-  if (error) return [];
-  return data;
+  if (error || !data || data.length === 0) return [];
+  areasCache = { at: Date.now(), data: data as AreaRow[] };
+  return areasCache.data;
 });
 
 // ------------------------------------------------------------ admin changes
@@ -105,12 +132,14 @@ export async function addArea(input: {
       center_source: c ? (input.centerSource?.trim().slice(0, 200) || "Approximate: set by SwaDe staff") : null,
     });
   if (error) return { ok: false, message: error.code === "23505" ? "That area already exists." : "Couldn't add the area." };
+  invalidateCatalog();
   return { ok: true };
 }
 
 export async function setCategoryActive(id: string, active: boolean): Promise<CatalogResult> {
   const { data, error } = await systemWriter().from("service_categories").update({ active }).eq("id", id).select("id");
   if (error || !data?.length) return { ok: false, message: "Couldn't update the category." };
+  invalidateCatalog();
   return { ok: true };
 }
 
@@ -121,5 +150,6 @@ export async function addSubcategory(categoryId: string, label: string): Promise
   if (slug.length < 2) return { ok: false, message: "Use letters or numbers in the name." };
   const { error } = await systemWriter().from("service_subcategories").insert({ category_id: categoryId, slug, label: clean });
   if (error) return { ok: false, message: error.code === "23505" ? "That subcategory already exists." : "Couldn't add the subcategory." };
+  invalidateCatalog();
   return { ok: true };
 }

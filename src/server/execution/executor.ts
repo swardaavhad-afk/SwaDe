@@ -139,6 +139,18 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
   }
 
   const admin = systemWriter();
+  const point =
+    task.service_lat !== null && task.service_lng !== null ? { lat: Number(task.service_lat), lng: Number(task.service_lng) } : null;
+  const maxRadiusKm = task.search_radius_km !== null ? Number(task.search_radius_km) : DEFAULT_MAX_RADIUS_KM;
+  // Read-only inputs load while the step is claimed (they're used only if the claim succeeds).
+  const loading = Promise.all([
+    tool!.needsDirectory && point && task.category ? loadNearby(task.category, point, maxRadiusKm) : Promise.resolve(undefined),
+    tool!.needsDirectory && !point ? loadDirectory(task.category) : Promise.resolve(null),
+    getCategory(task.category),
+  ]).then(
+    (v) => ({ ok: true as const, v }),
+    (e: unknown) => ({ ok: false as const, e }),
+  );
   // Atomic claim: only one caller can move this step out of "pending".
   const { data: claimed } = await admin
     .from("task_steps")
@@ -162,12 +174,9 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
         previous[s.kind as StepKind] = s.result as Record<string, unknown>;
       }
     }
-    const point =
-      task.service_lat !== null && task.service_lng !== null ? { lat: Number(task.service_lat), lng: Number(task.service_lng) } : null;
-    const maxRadiusKm = task.search_radius_km !== null ? Number(task.search_radius_km) : DEFAULT_MAX_RADIUS_KM;
-    const nearby = tool!.needsDirectory && point && task.category ? await loadNearby(task.category, point, maxRadiusKm) : undefined;
-    const dir = tool!.needsDirectory && !point ? await loadDirectory(task.category) : null;
-    const cat = await getCategory(task.category);
+    const loaded = await loading;
+    if (!loaded.ok) throw loaded.e;
+    const [nearby, dir, cat] = loaded.v;
     const result = tool!.run!({
       category: task.category,
       categoryLabel: cat?.label ?? null,
@@ -211,19 +220,20 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
       .eq("id", stepId)
       .eq("user_id", userId);
     if (error) throw new Error(`step update failed: ${error.code}`);
-    if (approval) {
-      await admin.from("task_approvals").update({ status: "consumed" }).eq("id", approval.id).eq("status", "approved");
-    }
-    await audit({
-      userId,
-      taskId: task.id,
-      stepId,
-      approvalId: approval?.id ?? null,
-      toolId,
-      actionKind: action,
-      outcome: "success",
-      durationMs: Date.now() - started,
-    });
+    // Independent writes after the step is done: consume the approval and audit the run together.
+    await Promise.all([
+      approval ? admin.from("task_approvals").update({ status: "consumed" }).eq("id", approval.id).eq("status", "approved") : Promise.resolve(),
+      audit({
+        userId,
+        taskId: task.id,
+        stepId,
+        approvalId: approval?.id ?? null,
+        toolId,
+        actionKind: action,
+        outcome: "success",
+        durationMs: Date.now() - started,
+      }),
+    ]);
     if (dispatched) await afterDispatch({ userId, taskId: task.id, planId: step.plan_id, result: dispatched });
     if (booked) {
       await afterBookingDispatch({ userId, taskId: task.id, planId: step.plan_id, result: booked, scope: bookingScopeFrom(approvalRow?.details)! });

@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { serverEnv } from "@/lib/env";
 import { supabaseConfig } from "@/lib/supabase/config";
 import type { Database } from "@/lib/supabase/database.types";
+import { timedFetch } from "@/lib/supabase/timed-fetch";
 
 /**
  * SYSTEM WRITER — service-role client. Bypasses RLS, so:
@@ -29,6 +30,7 @@ export function systemWriter() {
   if (!config || !key) throw new Error("System writer is not configured (SUPABASE_SERVICE_ROLE_KEY missing)");
   client = createClient<Database>(config.url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: timedFetch("system") ? { fetch: timedFetch("system") } : undefined,
   });
   return client;
 }

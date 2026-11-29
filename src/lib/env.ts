@@ -42,6 +42,8 @@ const serverSchema = z.object({
   // Hard limits on AI calls (cost control and abuse protection).
   AI_MAX_CALLS_PER_TASK: z.coerce.number().int().positive().optional().default(30),
   AI_MAX_CALLS_PER_USER_PER_DAY: z.coerce.number().int().positive().optional().default(100),
+  // Diagnostics: "1" logs each Supabase request (method, path, status, ms). Off by default.
+  SWADE_TIMING: z.enum(["1", "0"]).optional(),
   RAZORPAY_KEY_ID: optionalString,
   RAZORPAY_KEY_SECRET: optionalString,
   RESEND_API_KEY: optionalString,

@@ -60,3 +60,6 @@ Both routes stay supported.
 - Allowed: direct onboarding by SwaDe staff with the provider's consent, voluntary self-registration (`/providers/join`), partnerships with consent, data sources whose terms permit this use. Each record stores its source, a note and the consent time.
 - Not allowed: scraping websites, maps or directories, copying listings, inventing providers, contact details, credentials, ratings or availability.
 - No external directory API is integrated.
+
+## Diagnostics
+- `SWADE_TIMING=1` (server-only, optional): logs each Supabase request's method, path, status and duration. Never logs bodies, headers or query values. Leave unset in production unless investigating latency.
