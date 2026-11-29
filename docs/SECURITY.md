@@ -60,3 +60,10 @@
 - Server-written only; recipients can read their own and mark them read (once), nothing else (guard trigger + column grants).
 - Links are in-app paths only (DB check + server-side redirect validation), so a notification can't send anyone to an external site.
 - Provider- and staff-facing notifications carry job-level facts only: never the customer's name, phone or address (asserted in `test:e2e-bookings`). Provider rows don't link the customer's task id.
+
+## Issues and evidence (Phase 10)
+- Authorisation: customers via an RLS read of the task, providers via `my_provider_ids()`, staff via `requireStaff()`; admin-only for resolving escalated issues and reopening. The database re-checks reporter identity, booking/task consistency, the status machine and immutability.
+- Privacy: column grants hide customer, reporter and assignee ids and storage paths; RLS hides internal notes, team-only events and team-only photos; party text is redacted of phone numbers, emails, ID and card numbers.
+- Uploads: magic-byte type check (JPEG/PNG/WebP only; SVG, HTML, PDF and GIF refused), ≤ 3 MB, ≤ 3 per submission and 10 per person per issue; server-generated paths (DB regex); private bucket, no client storage policies; 2-minute signed URLs after authorisation. `serverActions.bodySizeLimit` is 10 MB for this.
+- Abuse: 5 reports/day, 30 messages/hour, one open report per booking per side, duplicate redirect.
+- Audit: every staff action is an append-only `issue_events` row with the actor's id.

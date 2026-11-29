@@ -12,12 +12,15 @@ export default function OpsLayout({ children }: LayoutProps<"/ops">) {
   return (
     <div className="flex flex-1 flex-col">
       <header className="border-b border-line bg-surface-muted/40">
-        <Container className="flex h-14 items-center justify-between gap-4">
-          <Link href="/ops/providers" className="flex items-center gap-2">
+        <Container className="flex h-14 min-w-0 items-center justify-between gap-4">
+          <Link href="/ops/providers" className="flex shrink-0 items-center gap-2">
             <Logo />
             <span className="rounded-full bg-ink px-2 py-0.5 text-xs font-medium text-paper">Team</span>
           </Link>
-          <nav aria-label="Team" className="flex items-center gap-1 text-sm">
+          <nav aria-label="Team" className="-mr-2 flex min-w-0 items-center gap-1 overflow-x-auto pr-2 text-sm whitespace-nowrap">
+            <Link href="/ops/issues" className="rounded-full px-3 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
+              Issues
+            </Link>
             <Link href="/ops/providers" className="rounded-full px-3 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
               Providers
             </Link>

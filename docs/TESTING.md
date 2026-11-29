@@ -181,3 +181,14 @@ With a lowercase drive letter as the working directory (as some VS Code terminal
 | `test:e2e-workspace` | ✅ | ✅ |
 
 Found by these runs and fixed: quotation-only / errand / event plans showed "Track" and "Confirm it's done" as Ready (now `availabilityFor()`: only in plans that can book); the track step started before the provider confirmed; booking panel spacing and price wording. Runs that failed on network outages (`fetch failed`, multi-second queries, page loads over 15 s) were re-run once the connection was stable; leftovers were removed with `scripts/cleanup-test-data.mjs` (0 left).
+
+## Results: Phase 10 issues (2026-11-29, migration `20261129210000` applied)
+| Check | Result |
+| --- | --- |
+| `npm run check` | ✅ typecheck, lint, **281** unit tests (19 files). New `issues.test.ts` (18): categories per side, default severity, SLA times, overdue rule, 14-day window, status machine incl. SQL parity, outcomes never mention refunds/compensation/penalties, report and resolution validation, magic-byte upload checks (SVG/HTML/PDF/GIF refused), size limits |
+| `next build` | ✅ (new routes `/app/issues/new`, `/app/issues/[id]`, `/ops/issues`, `/ops/issues/[id]`) |
+| `npm run test:rls` | ✅ **171/171** (+23): no direct inserts; customer must own the task; only the owner reports as customer; provider reports need a booking; issues start open; customer + provider read, anon doesn't; hidden ids; internal notes staff-only (write and read); public events only; messages/events append-only; resolve needs outcome + note; report immutable; no return to open; closed frozen; evidence storage, shared vs team-only rows, no storage paths for users; bucket private (no user/anon download or signing); server-generated paths only; task deletion cascades |
+| `npm run test:e2e-issues` | ✅ **10/10 at 390px and 1280px**: report with photo (phone number removed, 8 h SLA for high); team + provider notified, no customer identity to the provider; duplicate report redirected; provider sees report + photo without the customer's identity and replies; unrelated customer refused (issue and ops queue); operator queue, assign, internal note hidden from parties, message both parties, SLA met; awaiting provider → provider reply returns it to review; escalation alerts admins, operator refused to resolve, admin resolves (explanation required) and closes; customer sees outcome, closed timeline, no refund promise; audit trail names every staff action; provider reports pricing (different categories) and withdraws |
+| Regression on the Phase 10 build | ✅ bookings 9/9, workspace 22/22, providers 23/23, quotes 11/11 (390px) |
+
+Fixed during verification: the ops header overflowed at 390px (now scrolls); the e2e SLA check compared server and DB clocks exactly (now ±10 s); the CDP driver's page-load wait was raised to 45 s (Supabase latency spikes made 15 s page loads flaky; no assertion changed).

@@ -57,12 +57,13 @@ export async function notifyProviderSide(
   providerId: string | null,
   channel: "provider_inbox" | "assisted",
   n: Omit<NotificationInput, "userId" | "link">,
+  links: { provider?: string; staff?: string } = {},
 ): Promise<void> {
   if (channel === "provider_inbox") {
     const owner = await providerOwner(providerId);
-    if (owner) await notify([{ ...n, userId: owner, link: "/providers/inbox", taskId: null }]);
+    if (owner) await notify([{ ...n, userId: owner, link: links.provider ?? "/providers/inbox", taskId: null }]);
     return;
   }
   const staff = await staffIds();
-  await notify(staff.map((userId) => ({ ...n, userId, link: "/ops/dispatch", taskId: null })));
+  await notify(staff.map((userId) => ({ ...n, userId, link: links.staff ?? "/ops/dispatch", taskId: null })));
 }

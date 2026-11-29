@@ -27,6 +27,9 @@ import { DEFAULT_MAX_RADIUS_KM } from "@/domain/geo/nearby";
 import { MAX_PROVIDERS_PER_TASK, MAX_SHORTLIST, askMoreStatus } from "@/domain/quotes/quotes";
 import type { CategoryDetails } from "@/domain/catalog/request-fields";
 import { getMyTask, type EventRow, type TaskDetail } from "@/server/tasks/queries";
+import { issuesForTask } from "@/server/issues/queries";
+import { CATEGORY_LABELS, STATUS_LABELS, isIssueOpen } from "@/domain/issues/issues";
+import Link from "next/link";
 
 export const metadata: Metadata = { title: "Task", robots: { index: false } };
 
@@ -73,6 +76,7 @@ async function Task({ params }: { params: PageProps<"/app/tasks/[id]">["params"]
         <div className="flex-1 px-4 py-8 sm:px-8">
           <div className="mx-auto max-w-3xl space-y-8">
             <WorkArea detail={detail} closed={closed} />
+            <TaskIssues taskId={task.id} bookingId={detail.bookings[0]?.id ?? null} />
             <Thread messages={messages} />
           </div>
         </div>
@@ -429,4 +433,41 @@ function askMoreFor(detail: TaskDetail): { remaining: number } | null {
   if (detail.bookings.some((b) => isBookingActive({ status: b.status, expiresAt: b.expires_at }))) return null;
   const status = askMoreStatus(detail.quoteRequests.map((r) => ({ status: r.status, expiresAt: r.expires_at })));
   return status.ok ? { remaining: status.remaining } : null;
+}
+
+/** Problems reported on this task (customer view) and the way to report one. */
+async function TaskIssues({ taskId, bookingId }: { taskId: string; bookingId: string | null }) {
+  const issues = await issuesForTask(taskId); // RLS: the customer's own
+  return (
+    <section aria-labelledby="issues-title" className="rounded-[1.25rem] bg-surface p-5 ring-1 ring-line sm:p-6" data-testid="task-issues">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="issues-title" className="text-base font-semibold text-ink">
+          Problems
+        </h2>
+        <Link
+          href={`/app/issues/new?task=${taskId}${bookingId ? `&booking=${bookingId}` : ""}`}
+          className="text-sm font-medium text-accent hover:underline"
+        >
+          Report a problem
+        </Link>
+      </div>
+      {issues.length === 0 ? (
+        <p className="mt-1 text-sm text-ink-muted">If something went wrong with a provider or a booking, tell SwaDe here. The team reviews every report.</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {issues.map((i) => (
+            <li key={i.id}>
+              <Link href={`/app/issues/${i.id}`} className="block rounded-xl bg-paper p-3 ring-1 ring-line hover:bg-surface-muted" data-testid="task-issue">
+                <span className="text-sm font-medium text-ink">{i.summary}</span>
+                <span className="block text-xs text-ink-subtle">
+                  {CATEGORY_LABELS[i.category]} · {STATUS_LABELS[i.status as keyof typeof STATUS_LABELS]}
+                  {isIssueOpen(i.status as Parameters<typeof isIssueOpen>[0]) ? "" : " ✓"}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }

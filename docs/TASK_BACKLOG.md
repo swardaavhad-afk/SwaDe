@@ -12,6 +12,22 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 4.v3 | Workspace e2e in AI mode + review 10+ real conversations for honesty and question quality | P0 | 4.v2 | Todo |
 | 4.v4 | Before real users: paid AI tier (Gemini paid or Anthropic) | P0 | launch | Todo |
 
+## Phase 10: Human operations, issues and escalation (verified live 2026-11-29)
+| # | Task | Pri | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| 10.v1 | Founder applies `20261129210000_issues.sql` | P0 | founder | Done (`test:rls` 171/171) |
+| 10.v2 | `test:e2e-issues` at 390/1280 + regression | P0 | 10.v1 | Done (10/10 ×2; bookings, workspace, providers, quotes) |
+| 10.1 | Issues schema, guards, append-only history, RLS, private evidence bucket | P0 | — | Done |
+| 10.2 | Customer + provider reporting (categories per side, 14-day window, photos, redaction, limits) | P0 | — | Done |
+| 10.3 | Party issue page: status, outcome, timeline, replies, withdraw | P0 | — | Done |
+| 10.4 | Team queue + detail: filters, SLA, assign, severity, status, internal notes, message parties, escalate, resolve, close; admin-only rules; audit | P0 | — | Done |
+| 10.5 | Notifications for every party-visible change | P0 | — | Done |
+| 10.6 | Act on a booking from an issue (e.g. cancel an in-progress booking after agreement) | P1 | — | Todo |
+| 10.7 | Scheduled SLA escalation (today overdue is computed and highlighted) | P2 | cron | Todo |
+| 10.8 | Evidence retention / deletion policy (e.g. 180 days after close) | P1 | legal | Todo |
+| 10.9 | Use resolved-issue outcomes as provider reliability signals | P2 | Phase 14 | Todo |
+| 10.10 | Staff-raised issues (from a call) and issue search | P2 | — | Todo |
+
 ## Phase 13 lite: In-app notifications (verified live 2026-11-29)
 | # | Task | Pri | Depends on | Status |
 | --- | --- | --- | --- | --- |

@@ -365,6 +365,75 @@ export interface Database {
         };
         Relationships: [];
       };
+      issues: {
+        Row: {
+          id: string;
+          task_id: string;
+          booking_id: string | null;
+          customer_user_id: string;
+          provider_id: string | null;
+          provider_name: string | null;
+          reporter_user_id: string | null;
+          reporter_role: "customer" | "provider" | "staff";
+          category: "work_not_done" | "incomplete_work" | "poor_quality" | "provider_no_show" | "customer_no_show" | "delay" | "cancellation" | "pricing" | "conduct" | "safety" | "other";
+          severity: "low" | "normal" | "high" | "urgent";
+          status: "open" | "under_review" | "awaiting_customer" | "awaiting_provider" | "escalated" | "resolved" | "closed";
+          summary: string;
+          description: string;
+          assigned_to: string | null;
+          sla_due_at: string;
+          first_response_at: string | null;
+          escalated_at: string | null;
+          resolved_at: string | null;
+          closed_at: string | null;
+          outcome: "resolved_by_agreement" | "provider_to_return" | "no_fault_found" | "not_substantiated" | "customer_withdrew" | "referred_to_authorities" | "other" | null;
+          resolution_note: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          task_id: string;
+          booking_id?: string | null;
+          customer_user_id: string;
+          provider_id?: string | null;
+          provider_name?: string | null;
+          reporter_user_id: string | null;
+          reporter_role: "customer" | "provider" | "staff";
+          category: "work_not_done" | "incomplete_work" | "poor_quality" | "provider_no_show" | "customer_no_show" | "delay" | "cancellation" | "pricing" | "conduct" | "safety" | "other";
+          severity: "low" | "normal" | "high" | "urgent";
+          summary: string;
+          description: string;
+          sla_due_at: string;
+        };
+        Update: {
+          severity?: "low" | "normal" | "high" | "urgent";
+          status?: "open" | "under_review" | "awaiting_customer" | "awaiting_provider" | "escalated" | "resolved" | "closed";
+          assigned_to?: string | null;
+          sla_due_at?: string;
+          first_response_at?: string | null;
+          outcome?: "resolved_by_agreement" | "provider_to_return" | "no_fault_found" | "not_substantiated" | "customer_withdrew" | "referred_to_authorities" | "other" | null;
+          resolution_note?: string | null;
+        };
+        Relationships: [];
+      };
+      issue_messages: {
+        Row: { id: string; issue_id: string; author_user_id: string | null; author_role: "customer" | "provider" | "staff" | "system"; visibility: "parties" | "internal"; body: string; created_at: string };
+        Insert: { issue_id: string; author_user_id: string | null; author_role: "customer" | "provider" | "staff" | "system"; visibility: "parties" | "internal"; body: string };
+        Update: never;
+        Relationships: [];
+      };
+      issue_events: {
+        Row: { id: string; issue_id: string; actor_user_id: string | null; actor_role: "customer" | "provider" | "staff" | "system"; type: string; public: boolean; data: Json | null; created_at: string };
+        Insert: { issue_id: string; actor_user_id: string | null; actor_role: "customer" | "provider" | "staff" | "system"; type: string; public: boolean; data?: Json | null };
+        Update: never;
+        Relationships: [];
+      };
+      issue_evidence: {
+        Row: { id: string; issue_id: string; uploaded_by: string | null; uploader_role: "customer" | "provider" | "staff"; visibility: "parties" | "staff"; storage_path: string; content_type: "image/jpeg" | "image/png" | "image/webp"; size_bytes: number; note: string | null; created_at: string };
+        Insert: { issue_id: string; uploaded_by: string | null; uploader_role: "customer" | "provider" | "staff"; visibility: "parties" | "staff"; storage_path: string; content_type: "image/jpeg" | "image/png" | "image/webp"; size_bytes: number; note?: string | null };
+        Update: never;
+        Relationships: [];
+      };
       notifications: {
         Row: {
           id: string;
@@ -642,6 +711,10 @@ export interface Database {
       booking_contact: {
         Args: { p_booking: string };
         Returns: { contact_name: string | null; contact_phone: string | null; service_address: string | null }[];
+      };
+      is_issue_party: {
+        Args: { p_issue: string };
+        Returns: boolean;
       };
       my_provider_ids: {
         Args: Record<string, never>;

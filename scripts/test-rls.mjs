@@ -846,6 +846,128 @@ try {
       check("anonymous users read no notifications", !anonN || anonN.length === 0);
     }
 
+    // ----------------------------------------------- issues (Phase 10)
+    const { error: iTableErr } = await admin.from("issues").select("id").limit(1);
+    if (iTableErr?.code === "PGRST205") {
+      console.log("SKIP  issue checks: 20261129210000_issues.sql not applied yet");
+    } else {
+      const { data: iTask } = await a.client
+        .from("tasks")
+        .insert({ user_id: a.id, title: "Issue test", request_text: "Need a plumber (test data)" })
+        .select("id")
+        .single();
+      const { data: ownedProv } = await admin
+        .from("providers")
+        .insert({
+          business_name: "RLS Issue Provider (test data)",
+          phone: `+9197${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`,
+          source: "operator_onboarding",
+          source_note: "RLS test fixture, not a real provider",
+          consent_at: new Date().toISOString(),
+          owner_user_id: b.id,
+        })
+        .select("id")
+        .single();
+      const due = new Date(Date.now() + 8 * 3600_000).toISOString();
+      const base = {
+        task_id: iTask.id,
+        customer_user_id: a.id,
+        reporter_user_id: a.id,
+        reporter_role: "customer",
+        category: "conduct",
+        severity: "high",
+        summary: "Rude on the phone (test data)",
+        description: "The provider was rude when I called (test data).",
+        sla_due_at: due,
+      };
+      const { error: userIErr } = await a.client.from("issues").insert(base);
+      check("users cannot create issues directly", Boolean(userIErr), userIErr?.code);
+      const { error: wrongOwnerErr } = await admin.from("issues").insert({ ...base, customer_user_id: b.id, reporter_user_id: b.id });
+      check("an issue's customer must own the task", wrongOwnerErr?.code === "42501", wrongOwnerErr?.code);
+      const { error: notCustomerErr } = await admin.from("issues").insert({ ...base, reporter_user_id: b.id });
+      check("only the task owner reports as the customer", notCustomerErr?.code === "42501", notCustomerErr?.code);
+      const { error: provNoBookingErr } = await admin.from("issues").insert({ ...base, reporter_role: "provider", reporter_user_id: b.id, provider_id: ownedProv.id });
+      check("a provider's report must be about a booking", provNoBookingErr?.code === "23514", provNoBookingErr?.code);
+      const { error: startResolvedErr } = await admin.from("issues").insert({ ...base, status: "resolved" });
+      check("issues start open", startResolvedErr?.code === "23514", startResolvedErr?.code);
+      const { data: iss, error: issErr } = await admin.from("issues").insert({ ...base, provider_id: ownedProv.id, provider_name: "RLS Issue Provider (test data)" }).select("id").single();
+      check("the server can record an issue", !issErr && Boolean(iss), issErr?.message);
+
+      const { data: custI } = await a.client.from("issues").select("id, status").eq("id", iss.id);
+      const { data: provI } = await b.client.from("issues").select("id, status").eq("id", iss.id);
+      const { data: anonI } = await anonClient.from("issues").select("id");
+      check("customer and the issue's provider read it; anonymous users don't", custI?.length === 1 && provI?.length === 1 && (!anonI || anonI.length === 0));
+      const { error: idsErr } = await b.client.from("issues").select("customer_user_id").eq("id", iss.id);
+      const { error: staffIdErr } = await a.client.from("issues").select("assigned_to, reporter_user_id").eq("id", iss.id);
+      check("customer ids are hidden from providers and staff ids from customers", Boolean(idsErr) && Boolean(staffIdErr));
+
+      await admin.from("issue_messages").insert([
+        { issue_id: iss.id, author_user_id: a.id, author_role: "customer", visibility: "parties", body: "Party message (test data)" },
+        { issue_id: iss.id, author_user_id: null, author_role: "staff", visibility: "internal", body: "Internal note (test data)" },
+      ]);
+      const { error: custInternalErr } = await admin.from("issue_messages").insert({ issue_id: iss.id, author_user_id: a.id, author_role: "customer", visibility: "internal", body: "x" });
+      check("only staff write internal notes", custInternalErr?.code === "23514", custInternalErr?.code);
+      const { data: custMsgs } = await a.client.from("issue_messages").select("body, visibility").eq("issue_id", iss.id);
+      const { data: provMsgs } = await b.client.from("issue_messages").select("body, visibility").eq("issue_id", iss.id);
+      check(
+        "parties see party messages, never internal notes",
+        custMsgs?.length === 1 && custMsgs[0].visibility === "parties" && provMsgs?.length === 1 && provMsgs[0].visibility === "parties",
+        JSON.stringify(custMsgs),
+      );
+      await admin.from("issue_events").insert([
+        { issue_id: iss.id, actor_user_id: a.id, actor_role: "customer", type: "reported", public: true },
+        { issue_id: iss.id, actor_user_id: null, actor_role: "staff", type: "assigned", public: false },
+      ]);
+      const { data: custEvents } = await a.client.from("issue_events").select("type").eq("issue_id", iss.id);
+      check("parties see public events only (not staff assignments)", custEvents?.length === 1 && custEvents[0].type === "reported", JSON.stringify(custEvents));
+      const { error: editMsgErr } = await admin.from("issue_messages").update({ body: "changed" }).eq("issue_id", iss.id).eq("visibility", "parties");
+      const { error: delEventErr } = await admin.from("issue_events").delete().eq("issue_id", iss.id);
+      check("issue messages and events are append-only", editMsgErr?.code === "42501" && delEventErr?.code === "42501", `${editMsgErr?.code} ${delEventErr?.code}`);
+
+      const { error: noOutcomeErr } = await admin.from("issues").update({ status: "resolved" }).eq("id", iss.id);
+      check("resolving needs an outcome and a note", noOutcomeErr?.code === "23514", noOutcomeErr?.code);
+      const { error: scopeErr } = await admin.from("issues").update({ description: "rewritten" }).eq("id", iss.id);
+      check("an issue's report can't be rewritten", scopeErr?.code === "42501", scopeErr?.code);
+      const { error: resolveErr } = await admin
+        .from("issues")
+        .update({ status: "resolved", outcome: "no_fault_found", resolution_note: "Reviewed both sides (test data)." })
+        .eq("id", iss.id);
+      check("an issue resolves with an outcome", !resolveErr, resolveErr?.message);
+      const { error: backToOpenErr } = await admin.from("issues").update({ status: "open" }).eq("id", iss.id);
+      check("a resolved issue can't go back to open", backToOpenErr?.code === "23514", backToOpenErr?.code);
+      await admin.from("issues").update({ status: "closed" }).eq("id", iss.id);
+      const { error: closedEditErr } = await admin.from("issues").update({ severity: "low" }).eq("id", iss.id);
+      check("a closed issue can't change", closedEditErr?.code === "23514", closedEditErr?.code);
+
+      // Evidence: private bucket, shared vs team-only rows.
+      const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+      const pathShared = `issues/${iss.id}/${randomUUID()}.png`;
+      const pathStaff = `issues/${iss.id}/${randomUUID()}.png`;
+      const { error: upErr } = await admin.storage.from("issue-evidence").upload(pathShared, png, { contentType: "image/png" });
+      await admin.storage.from("issue-evidence").upload(pathStaff, png, { contentType: "image/png" });
+      check("the server can store evidence", !upErr, upErr?.message);
+      await admin.from("issue_evidence").insert([
+        { issue_id: iss.id, uploaded_by: a.id, uploader_role: "customer", visibility: "parties", storage_path: pathShared, content_type: "image/png", size_bytes: png.length },
+        { issue_id: iss.id, uploaded_by: null, uploader_role: "staff", visibility: "staff", storage_path: pathStaff, content_type: "image/png", size_bytes: png.length },
+      ]);
+      const { data: provEv } = await b.client.from("issue_evidence").select("visibility").eq("issue_id", iss.id);
+      check("parties see shared evidence only", provEv?.length === 1 && provEv[0].visibility === "parties", JSON.stringify(provEv));
+      const { error: pathColErr } = await a.client.from("issue_evidence").select("storage_path").eq("issue_id", iss.id);
+      check("storage paths aren't readable by users", Boolean(pathColErr), pathColErr?.code);
+      const { data: dl } = await a.client.storage.from("issue-evidence").download(pathShared);
+      const { data: anonDl } = await anonClient.storage.from("issue-evidence").download(pathShared);
+      const { data: signedByUser } = await a.client.storage.from("issue-evidence").createSignedUrl(pathShared, 60);
+      check("evidence files can't be fetched or signed directly by users or anonymous visitors", !dl && !anonDl && !signedByUser);
+      const { error: badPathErr } = await admin.from("issue_evidence").insert({ issue_id: iss.id, uploaded_by: null, uploader_role: "staff", visibility: "staff", storage_path: "../etc/passwd", content_type: "image/png", size_bytes: 10 });
+      check("evidence paths must be server-generated", badPathErr?.code === "23514", badPathErr?.code);
+
+      await admin.storage.from("issue-evidence").remove([pathShared, pathStaff]);
+      await admin.from("tasks").delete().eq("id", iTask.id); // cascade removes the issue history
+      const { data: gone } = await admin.from("issue_messages").select("id").eq("issue_id", iss.id);
+      check("deleting the task removes its issue history (cascade allowed)", (gone ?? []).length === 0);
+      await admin.from("providers").delete().eq("id", ownedProv.id);
+    }
+
     const { data: anonTasks } = await anonClient.from("tasks").select("id");
     check("anonymous users read no tasks", !anonTasks || anonTasks.length === 0);
     void tasksTable;

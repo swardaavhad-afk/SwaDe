@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  experimental: {
+    // Issue evidence: up to 3 photos of ≤ 3 MB per submission (validated again in
+    // src/server/issues/evidence.ts). Other actions stay small by design.
+    serverActions: { bodySizeLimit: "10mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

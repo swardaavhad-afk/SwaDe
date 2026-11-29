@@ -24,7 +24,10 @@ export function BookingJobCard({
   contact,
   mode,
   header,
+  issues = [],
 }: {
+  /** Issues about this booking (provider view only), linked to their pages. */
+  issues?: { id: string; summary: string; status: string }[];
   /** Extra line above the card body (e.g. the provider's phone for staff). */
   header?: ReactNode;
   booking: BookingRow;
@@ -108,6 +111,18 @@ export function BookingJobCard({
         </div>
       ) : null}
       {b.provider_done_at && active ? <p className="mt-2 text-xs text-ink-subtle">Marked done. Waiting for the customer to confirm.</p> : null}
+      {mode === "provider" && b.status !== "requested" ? (
+        <div className="mt-3 border-t border-line pt-3 text-sm">
+          {issues.map((i) => (
+            <a key={i.id} href={`/app/issues/${i.id}`} className="block text-accent hover:underline" data-testid="booking-issue">
+              Issue: {i.summary} ({i.status.replace(/_/g, " ")})
+            </a>
+          ))}
+          <a href={`/app/issues/new?as=provider&booking=${b.id}`} className="text-ink-muted hover:text-ink hover:underline">
+            Report a problem with this booking
+          </a>
+        </div>
+      ) : null}
     </li>
   );
 }

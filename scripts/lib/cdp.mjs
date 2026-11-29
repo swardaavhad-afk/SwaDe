@@ -72,7 +72,8 @@ export async function launch({ width = 390, height = 844 } = {}) {
     },
     async goto(url) {
       await send("Page.navigate", { url });
-      await page.waitFor("document.readyState === 'complete'");
+      // Streamed pages finish when their last Supabase query does; allow for latency spikes.
+      await page.waitFor("document.readyState === 'complete'", { timeout: 45000, label: "page load" });
       await sleep(600); // hydration
     },
     /** Poll a JS expression until truthy. */

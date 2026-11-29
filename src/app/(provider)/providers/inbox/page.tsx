@@ -8,6 +8,7 @@ import { LocalTime } from "@/components/workspace/local-time";
 import { formatInr, isExpired, PRICE_TYPE_LABELS } from "@/domain/quotes/quotes";
 import { requireOnboardedUser } from "@/server/auth/dal";
 import { loadProviderBookings } from "@/server/bookings/inbox";
+import { issuesForBookings } from "@/server/issues/queries";
 import { loadInbox } from "@/server/quotes/inbox";
 
 export const metadata: Metadata = { title: "Inbox", robots: { index: false } };
@@ -46,6 +47,7 @@ async function Inbox() {
     );
   }
   const bookings = await loadProviderBookings(providerIds);
+  const issues = await issuesForBookings(bookings.map((x) => x.booking.id));
   if (requests.length === 0 && bookings.length === 0) {
     return <p className="rounded-2xl bg-surface p-6 text-ink-muted ring-1 ring-line">No requests yet.</p>;
   }
@@ -59,7 +61,7 @@ async function Inbox() {
           </h2>
           <ul className="space-y-4" aria-label="Bookings">
             {bookings.map((x) => (
-              <BookingJobCard key={x.booking.id} booking={x.booking} brief={x.brief} contact={x.contact} mode="provider" />
+              <BookingJobCard key={x.booking.id} booking={x.booking} brief={x.brief} contact={x.contact} mode="provider" issues={issues.filter((i) => i.booking_id === x.booking.id)} />
             ))}
           </ul>
         </section>

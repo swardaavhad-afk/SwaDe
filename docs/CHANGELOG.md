@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29: Phase 10 human operations, issues, disputes and escalation (verified live)
+### Added
+- Migration `20261129210000_issues.sql`: `issues`, `issue_messages`, `issue_events`, `issue_evidence`, guards (reporter identity, booking/task consistency, status machine, outcome required, immutability, closed frozen), append-only history, `is_issue_party()`, RLS + column grants, private `issue-evidence` bucket.
+- Reporting for customers (task or booking) and providers (booking), photos with magic-byte checks, redaction of contact/ID details, limits, 14-day window, duplicate guard, safety guidance.
+- `/app/issues/[id]` (both parties: status, outcome, report, photos, timeline, replies, withdraw), "Problems" on the task page, report/issue links on provider booking cards.
+- `/ops/issues` queue (open, overdue, unassigned, mine, escalated, resolved) and detail (SLA, customer/provider/booking context, full audit trail, assign, severity, status, internal notes, message both parties, escalate, resolve, close; admin-only rules).
+- Notifications for reports, replies, status changes, escalation and resolution; `notifyProviderSide()` takes issue links.
+- `src/domain/issues/` with 18 unit tests; 23 live checks in `test:rls`; `scripts/e2e-issues.mjs` (`npm run test:e2e-issues`).
+### Changed
+- `serverActions.bodySizeLimit` 10 MB (evidence photos; validated again in code). Ops header scrolls on phones. CDP driver page-load wait 45 s.
+
 ## 2026-11-29: In-app notifications (Phase 13 lite, verified live)
 ### Added
 - Migration `20261129190000_notifications.sql`: `notifications` (immutable content, `read_at` once, in-app links only), RLS + column grants.

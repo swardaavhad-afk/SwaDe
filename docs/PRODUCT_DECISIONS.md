@@ -167,3 +167,19 @@
 ## D43: Only the customer completes a booking
 - **Decision:** The provider can mark a job started and done (with an optional final price), but the task is completed only when the customer confirms the work is done (`userConfirmedCompletion`).
 - **Why:** Completion must never be claimed on the customer's behalf (state machine guard).
+
+## D44: Issues resolve with an outcome, never with money
+- **Decision:** A resolved issue records one of a fixed set of outcomes (agreement, provider returns, no fault, not substantiated, withdrawn, referred to authorities, other) plus an explanation both parties read. SwaDe never issues refunds, compensation or penalties through an issue.
+- **Why:** SwaDe doesn't handle payments (D41); promising money it can't move would be misleading.
+
+## D45: Both parties see the same case; the team's deliberations stay internal
+- **Decision:** Customer and provider see the report, each other's replies, the team's messages, shared photos and public events. Internal notes, assignment, severity changes and staff identities are team-only. Contact details and ID numbers are stripped from party text.
+- **Why:** Fair handling needs both sides to see what they're answering; privacy needs the customer's identity to stay with confirmed bookings only.
+
+## D46: Operators handle issues; admins decide escalations
+- **Decision:** Operators triage, message, escalate and resolve ordinary issues. Resolving an escalated issue and reopening a resolved one need an admin. Every team action is audited with the actor's id.
+- **Why:** A second pair of eyes on contested cases, with accountability for every decision.
+
+## D47: Issues don't change task or booking states
+- **Decision:** Reporting or resolving an issue never moves the task or booking; it's a parallel case with its own lifecycle, linked to both.
+- **Why:** The booking lifecycle (Phase 9) stays predictable and verified; outcomes that need a booking change are a later, explicit capability.
