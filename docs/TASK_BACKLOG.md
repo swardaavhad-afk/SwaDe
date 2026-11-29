@@ -12,12 +12,24 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later).
 | 4.v3 | Workspace e2e in AI mode + review 10+ real conversations for honesty and question quality | P0 | 4.v2 | Todo |
 | 4.v4 | Before real users: paid AI tier (Gemini paid or Anthropic) | P0 | launch | Todo |
 
-## Phase 9: Booking (DB verified; browser journey partly verified)
+## Phase 13 lite: In-app notifications (verified live 2026-11-29)
+| # | Task | Pri | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| 13.v1 | Founder applies `20261129190000_notifications.sql` | P0 | founder | Done (`test:rls` 148/148) |
+| 13.v2 | `test:rls` (notification block) + `test:e2e-bookings` (notification asserts) | P0 | 13.v1 | Done (bookings 9/9 ×2, quotes 11/11, UI probe: list, badge, open → read + link, mark all) |
+| 13.1 | `notifications` table, guard, RLS; best-effort `notify()` helper | P0 | — | Done |
+| 13.2 | Triggers: quote requests and booking requests → provider (or SwaDe team for assisted); quotes, declines, confirmations, new times, start/done, cancellations → customer; customer cancel/reschedule/completion → provider | P0 | — | Done |
+| 13.3 | Notifications page (open = mark read + go), mark all read; unread badge in the workspace sidebar, the mobile header bell and the provider header | P0 | — | Done |
+| 13.4 | Live badge without reload (Supabase Realtime) | P2 | 13.v1 | Todo |
+| 13.5 | Email notifications (needs a sending service, e.g. Resend free tier: founder sign-up + key) | P1 | founder | Todo |
+| 13.6 | SMS/WhatsApp (paid APIs) | P3 | budget | Todo |
+
+## Phase 9: Booking (verified live 2026-11-29)
 | # | Task | Pri | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | 9.0 | Founder decisions: contact after confirmation, pay provider directly, free cancellation | P0 | founder | Done (2026-11-29, D40–D42) |
 | 9.v1 | Founder applies `20261129170000_bookings.sql` | P0 | founder | Done (`test:rls` 139/139, 2026-11-29) |
-| 9.v2 | `test:e2e-bookings` at 390/1280 + regression e2e | P0 | 9.v1 | **In progress**: steps 1–3 pass; 4–9 blocked by network outages (re-run on a stable connection) |
+| 9.v2 | `test:e2e-bookings` at 390/1280 + regression e2e | P0 | 9.v1 | Done (bookings 9/9 ×2, quotes, providers, workspace ×2) |
 | 9.1 | Choose a quote → high-risk approval with exact contact details and payment model | P0 | — | Done |
 | 9.2 | Booking request via executor effect (inbox / assisted), 24 h expiry, audit | P0 | — | Done |
 | 9.3 | Provider inbox + staff queue: confirm with time, decline, start, mark done (+ final price), propose time, cancel | P0 | — | Done |

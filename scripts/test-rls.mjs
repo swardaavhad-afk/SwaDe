@@ -812,6 +812,40 @@ try {
       await admin.from("providers").delete().in("id", [listed.id, pending.id]);
     }
 
+    // ----------------------------------------------- notifications (Phase 13 lite)
+    const { error: nTableErr } = await admin.from("notifications").select("id").limit(1);
+    if (nTableErr?.code === "PGRST205") {
+      console.log("SKIP  notification checks: 20261129190000_notifications.sql not applied yet");
+    } else {
+      const { error: userNErr } = await a.client.from("notifications").insert({ user_id: a.id, kind: "test", title: "Forged" });
+      check("users cannot create notifications", Boolean(userNErr), userNErr?.code);
+      const { error: extLinkErr } = await admin.from("notifications").insert({ user_id: a.id, kind: "test", title: "T", link: "https://example.com/phish" });
+      check("notification links must be in-app paths", extLinkErr?.code === "23514", extLinkErr?.code);
+      const { data: n, error: nErr } = await admin
+        .from("notifications")
+        .insert({ user_id: a.id, kind: "test", title: "Your quote arrived (test data)", link: "/app/tasks" })
+        .select("id")
+        .single();
+      check("the server can notify a user", !nErr && Boolean(n), nErr?.message);
+      const { data: ownN } = await a.client.from("notifications").select("id, title, read_at").eq("id", n.id);
+      const { data: otherN } = await b.client.from("notifications").select("id").eq("id", n.id);
+      check("only the recipient reads a notification", ownN?.length === 1 && otherN?.length === 0);
+      const { data: otherMark } = await b.client.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", n.id).select("id");
+      check("others can't mark it read", !otherMark || otherMark.length === 0);
+      const { error: titleErr } = await a.client.from("notifications").update({ title: "Changed" }).eq("id", n.id);
+      check("recipients can't change a notification's content", Boolean(titleErr), titleErr?.code);
+      const { data: marked, error: markErr } = await a.client
+        .from("notifications")
+        .update({ read_at: new Date().toISOString() })
+        .eq("id", n.id)
+        .select("id, read_at");
+      check("the recipient can mark it read", !markErr && marked?.length === 1 && marked[0].read_at !== null, markErr?.message);
+      const { error: unreadErr } = await a.client.from("notifications").update({ read_at: null }).eq("id", n.id);
+      check("a read notification can't be marked unread", Boolean(unreadErr), unreadErr?.code);
+      const { data: anonN } = await anonClient.from("notifications").select("id");
+      check("anonymous users read no notifications", !anonN || anonN.length === 0);
+    }
+
     const { data: anonTasks } = await anonClient.from("tasks").select("id");
     check("anonymous users read no tasks", !anonTasks || anonTasks.length === 0);
     void tasksTable;

@@ -6,11 +6,11 @@ _Last updated: 2026-11-28 (end of Phase 8)_
 
 | | |
 | --- | --- |
-| **Current phase** | **Phase 9 (booking): migration applied, database rules verified live (RLS 139/139); browser journey partly verified (blocked by network outages).** Phase 8 verified live 2026-11-28 (committed `37580c7`). Phases 3, 5, 6, 7 verified live. Phase 4 verified except a live AI reply |
+| **Current phase** | **Phase 9 (booking) verified live 2026-11-29.** In-app notifications (Phase 13 lite) verified live 2026-11-29. Phase 8 verified live 2026-11-28 (committed `37580c7`). Phases 3, 5, 6, 7 verified live. Phase 4 verified except a live AI reply |
 | **Why not fully verified** | The configured Gemini key's Google Cloud project is **not eligible for the Gemini free tier** (HTTP 403 from Google). The fallback path is verified live |
 | **Deployment** | Not deployed. Phase 8 committed locally on `main` (`37580c7`, not pushed). Phase 9 uncommitted |
 | **Live integrations** | Supabase project `hhlsidbenfiqmhekmzgb`: Auth + Postgres + PostGIS live, **all 10 migrations applied** (latest `20261129150000_quote_rounds.sql`). AI: `AI_PROVIDER=gemini` with a key, but Google rejects the project for the free tier (403). Anthropic adapter available as an alternative (no key). Everything else unconfigured |
-| **Tests** | 262 unit ✅ · typecheck ✅ · lint ✅ · build ✅ · RLS **139/139** ✅ (incl. 18 booking checks) · bookings e2e: steps 1–3 ✅ (choose → approval with exact contact details → request, no leak), steps 4–9 **not yet passed**: blocked by intermittent network outages to Supabase (queries up to 27 s, sign-in timeouts) · quotes e2e regression on the Phase 9 build: data assertions pass |
+| **Tests** | 263 unit ✅ · typecheck ✅ · lint ✅ · build ✅ · RLS **139/139** ✅ (incl. 9 notification checks; now **148/148**) · e2e on the final Phase 9 build: bookings 9/9 at 390 and 1280px, quotes 11/11 (390, 1280), providers 23/23 (390, 1280), workspace ✅ (390, 1280). Runs that hit network outages were re-run |
 
 ## Completed
 
@@ -35,7 +35,7 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 - Migration `20261128170000_ai_engine.sql`: `tasks.requirements`, `tasks.requirements_complete`, `ai_usage` (tokens, cost, latency; no prompt text).
 - With AI off or failing, the workspace behaves exactly as Phase 3 (rule-based first reply) with an honest notice.
 
-### Phase 9: Booking (migration applied; DB verified, browser journey partly verified)
+### Phase 9: Booking (verified live 2026-11-29)
 - Choose a quote → high-risk approval (exact contact details, pay the provider directly) → booking request to the provider inbox or the SwaDe team (24 h) → provider confirms a visit time (only then sees name/phone/address) or declines → reschedule (provider proposes, customer accepts with a recorded approval or keeps the time) → start → provider marks done (+ final price) → customer confirms → `COMPLETED`, contact details erased. Free cancellation by the customer (recorded approval) or the provider. Founder decisions D40–D42.
 
 ### Phase 8: Quotations (verified live 2026-11-28)
@@ -108,5 +108,5 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 ## Next action
 0. Founder onboards the first real providers (with consent), ideally with a base-location pin.
 1. Founder makes the Gemini project eligible (verify it, or enable billing). Then restart the server and run `npm run test:e2e-workspace`: it detects AI mode automatically. Review ~10 real conversations for honesty and question quality.
-3. On a stable connection: `npm run test:e2e-bookings` at 390 and 1280 px plus regression e2e; fix anything found; mark Phase 9 verified.
+3. Next: email notifications (needs a sending service: founder signs up, e.g. Resend free tier, and adds the key) and Phase 10 human operations (ops queue, escalation, "the work wasn't done" path).
 4. Next phase: notifications (Phase 13, pulled forward: providers aren't told about requests or bookings yet), then human operations (Phase 10).

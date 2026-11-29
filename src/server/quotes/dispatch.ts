@@ -1,5 +1,6 @@
 import "server-only";
 import { REQUEST_TTL_HOURS } from "@/domain/quotes/quotes";
+import { notify, staffIds } from "@/server/notifications/notify";
 import { systemWriter } from "@/server/system/admin-client";
 import { transitionPath } from "@/server/tasks/transitions";
 
@@ -52,6 +53,31 @@ export async function dispatchQuoteRequests(params: {
   if (inserts.length === 0) throw new Error("no listed providers to contact");
   const { error } = await admin.from("quote_requests").insert(inserts); // one statement: all or nothing
   if (error) throw new Error(`dispatch insert failed: ${error.code}`);
+  // Tell whoever acts for each provider (job-level facts only, never the customer).
+  const owners = params.providers
+    .map((p) => byId.get(p.id))
+    .filter((r): r is NonNullable<typeof r> => Boolean(r?.owner_user_id && r.listing_status === "listed"));
+  await notify(
+    owners.map((r) => ({
+      userId: r.owner_user_id!,
+      kind: "quote_request",
+      title: "New quote request",
+      body: `A customer asked for a quote. Reply within ${REQUEST_TTL_HOURS} hours.`,
+      link: "/providers/inbox",
+    })),
+  );
+  if (assisted.length) {
+    const staff = await staffIds();
+    await notify(
+      staff.map((userId) => ({
+        userId,
+        kind: "dispatch_quote_request",
+        title: `Call ${assisted.length} provider${assisted.length === 1 ? "" : "s"} for a quote`,
+        body: `${assisted.join(", ")} ${assisted.length === 1 ? "doesn't" : "don't"} use the SwaDe app. Read them the brief and record their reply.`,
+        link: "/ops/dispatch",
+      })),
+    );
+  }
   return { inbox, assisted, skipped };
 }
 

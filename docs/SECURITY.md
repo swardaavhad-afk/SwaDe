@@ -55,3 +55,8 @@
 - The database refuses a booking unless an approved `confirm_paid_booking` approval names that quote with the same amount **and the same contact details**, so the server can't share anything the customer didn't approve.
 - Customer-side consequential actions (cancel, accept a new time) are recorded as high-risk approvals; completion needs the customer's explicit confirmation (state machine).
 - Ownership: customers via an RLS read of the task; providers via `my_provider_ids()`; staff via `requireStaff()` and assisted bookings only.
+
+## Notifications (Phase 13 lite)
+- Server-written only; recipients can read their own and mark them read (once), nothing else (guard trigger + column grants).
+- Links are in-app paths only (DB check + server-side redirect validation), so a notification can't send anyone to an external site.
+- Provider- and staff-facing notifications carry job-level facts only: never the customer's name, phone or address (asserted in `test:e2e-bookings`). Provider rows don't link the customer's task id.

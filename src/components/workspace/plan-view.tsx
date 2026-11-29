@@ -29,6 +29,7 @@ function availabilityLabel(step: StepRow, approval: ApprovalRow | undefined): { 
   }
   if (step.status === "done") return { text: "Done", tone: "accent" };
   if (step.status === "in_progress" && step.kind === "collect_quotes") return { text: "Waiting for replies", tone: "amber" };
+  if (step.status === "in_progress" && step.kind === "track") return { text: "In progress", tone: "amber" };
   if (step.availability === "available") return { text: "Ready", tone: "accent" };
   const arrives = CAPABILITIES[step.kind as StepKind]?.arrivesIn;
   if (step.availability === "coming_soon") return { text: arrives ? `Coming soon · ${arrives}` : "Coming soon", tone: "amber" };

@@ -1,5 +1,6 @@
 import "server-only";
 import { formatInr, PRICE_TYPE_LABELS, validUntilFrom, type QuoteInput } from "@/domain/quotes/quotes";
+import { notify } from "@/server/notifications/notify";
 import { systemWriter } from "@/server/system/admin-client";
 import { transitionTask } from "@/server/tasks/transitions";
 
@@ -98,6 +99,16 @@ export async function recordResponse(
     content: message,
     metadata: { kind: answer.kind === "quote" ? "quote_received" : "quote_declined" },
   });
+  await notify([
+    {
+      userId: r.user_id,
+      kind: answer.kind === "quote" ? "quote_received" : "quote_declined",
+      title: answer.kind === "quote" ? `New quote from ${r.provider_name}` : `${r.provider_name} declined your request`,
+      body: message,
+      link: `/app/tasks/${r.task_id}`,
+      taskId: r.task_id,
+    },
+  ]);
 
   // First quote: the customer has options to look at. Not while a booking request
   // is pending: then the task is waiting for that provider's confirmation.

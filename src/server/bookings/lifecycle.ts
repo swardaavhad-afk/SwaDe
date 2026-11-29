@@ -3,6 +3,7 @@ import { formatIst, isRequestExpired, type BookingStatus } from "@/domain/bookin
 import { formatInr } from "@/domain/quotes/quotes";
 import type { TaskActor } from "@/domain/tasks/states";
 import type { Database } from "@/lib/supabase/database.types";
+import { notify, notifyProviderSide } from "@/server/notifications/notify";
 import { systemWriter } from "@/server/system/admin-client";
 import { transitionPath, transitionTask } from "@/server/tasks/transitions";
 import { reopenBookingSteps } from "./choose";
@@ -26,6 +27,8 @@ interface BookingRow {
   id: string;
   task_id: string;
   user_id: string;
+  provider_id: string | null;
+  channel: "provider_inbox" | "assisted";
   provider_name: string;
   status: BookingStatus;
   expires_at: string;
@@ -36,7 +39,7 @@ interface BookingRow {
 async function load(bookingId: string): Promise<BookingRow | null> {
   const { data } = await systemWriter()
     .from("bookings")
-    .select("id, task_id, user_id, provider_name, status, expires_at, scheduled_for, proposed_for")
+    .select("id, task_id, user_id, provider_id, channel, provider_name, status, expires_at, scheduled_for, proposed_for")
     .eq("id", bookingId)
     .maybeSingle();
   return (data as BookingRow | null) ?? null;
@@ -57,6 +60,15 @@ async function event(b: BookingRow, type: string, actor: TaskActor, data: Record
   await systemWriter()
     .from("task_events")
     .insert({ task_id: b.task_id, user_id: b.user_id, type, actor, data: { booking_id: b.id, ...data } });
+}
+
+/** Tell the customer (link to their task). */
+async function toCustomer(b: BookingRow, kind: string, title: string, body: string) {
+  await notify([{ userId: b.user_id, kind, title, body, link: `/app/tasks/${b.task_id}`, taskId: b.task_id }]);
+}
+/** Tell whoever acts for the provider (owner in the app, or the SwaDe team). Never the customer's identity. */
+async function toProvider(b: BookingRow, kind: string, title: string, body: string) {
+  await notifyProviderSide(b.provider_id, b.channel, { kind, title: b.channel === "assisted" ? `${b.provider_name}: ${title}` : title, body });
 }
 
 const actorOf = (s: ProviderSide): TaskActor => (s.kind === "provider" ? "provider" : "operator");
@@ -118,6 +130,10 @@ export async function confirmBooking(bookingId: string, side: ProviderSide, inpu
   await transitionTask({ taskId: b.task_id, userId: b.user_id, from: "WAITING_FOR_PROVIDER", to: "CONFIRMED", actor: actorOf(side), type: "booking_confirmed", data: { booking_id: b.id } });
   // The job is taken: other providers still asked for a quote are told it's closed.
   const admin = systemWriter();
+  const planId = await activePlanId(b.task_id);
+  if (planId) {
+    await admin.from("task_steps").update({ status: "in_progress" }).eq("plan_id", planId).eq("user_id", b.user_id).eq("kind", "track").eq("status", "pending");
+  }
   await admin.from("quote_requests").update({ status: "cancelled" }).eq("task_id", b.task_id).in("status", ["queued", "sent"]);
   await event(b, "booking_confirmed", actorOf(side));
   await say(
@@ -125,6 +141,7 @@ export async function confirmBooking(bookingId: string, side: ProviderSide, inpu
     `${b.provider_name} confirmed the booking for ${formatIst(input.scheduledFor)}${byWhom(side)}.${input.note ? ` Their note: "${input.note}".` : ""} Your name, phone number and address are now shared with them. You pay ${b.provider_name} directly after the work; SwaDe doesn't take payment.`,
     "booking_confirmed",
   );
+  await toCustomer(b, "booking_confirmed", `${b.provider_name} confirmed your booking`, `Visit: ${formatIst(input.scheduledFor)}. You pay them directly.`);
   return { ok: true };
 }
 
@@ -141,6 +158,7 @@ export async function declineBooking(bookingId: string, side: ProviderSide, reas
   await event(b, "booking_declined", actorOf(side));
   await backToOptions(b, "WAITING_FOR_PROVIDER", actorOf(side), "booking_declined");
   await say(b, `${b.provider_name} can't take the booking${byWhom(side)}${reason ? `: "${reason}"` : "."} Nothing is booked and your contact details weren't shared. You can choose another quote.`, "booking_declined");
+  await toCustomer(b, "booking_declined", `${b.provider_name} can't take the booking`, "Nothing is booked. You can choose another quote.");
   return { ok: true };
 }
 
@@ -151,6 +169,7 @@ export async function startBooking(bookingId: string, side: ProviderSide): Promi
   if (!(await setStatus(b, "confirmed", { status: "in_progress" }))) return fail("Couldn't record the start.");
   await transitionTask({ taskId: b.task_id, userId: b.user_id, from: "CONFIRMED", to: "IN_PROGRESS", actor: actorOf(side), type: "booking_started", data: { booking_id: b.id } });
   await say(b, `${b.provider_name} started the work${byWhom(side)}.`, "booking_started");
+  await toCustomer(b, "booking_started", `${b.provider_name} started the work`, "Confirm in SwaDe once it's done.");
   return { ok: true };
 }
 
@@ -173,6 +192,7 @@ export async function markBookingDone(bookingId: string, side: ProviderSide, fin
     `${b.provider_name} says the work is done${byWhom(side)}${finalAmountMinor !== null ? `, final price ${formatInr(finalAmountMinor)} (as stated by the provider)` : ""}. Please confirm once you've checked it.`,
     "booking_marked_done",
   );
+  await toCustomer(b, "booking_marked_done", `${b.provider_name} says the work is done`, "Please check it and confirm in SwaDe.");
   return { ok: true };
 }
 
@@ -193,6 +213,7 @@ export async function proposeNewTime(bookingId: string, side: ProviderSide, inpu
     `${b.provider_name} asks to move the visit to ${formatIst(input.proposedFor)}${byWhom(side)}${input.note ? `: "${input.note}"` : ""}. Accept the new time or keep ${b.scheduled_for ? formatIst(b.scheduled_for) : "the original time"}.`,
     "booking_time_proposed",
   );
+  await toCustomer(b, "booking_time_proposed", `${b.provider_name} asks for a new time`, `Proposed: ${formatIst(input.proposedFor)}. Accept it or keep the original.`);
   return { ok: true };
 }
 
@@ -204,6 +225,7 @@ export async function providerCancelBooking(bookingId: string, side: ProviderSid
   await event(b, "booking_cancelled", actorOf(side), { by: "provider" });
   await backToOptions(b, "CONFIRMED", actorOf(side), "booking_cancelled");
   await say(b, `${b.provider_name} cancelled the booking${byWhom(side)}${reason ? `: "${reason}"` : "."} You can choose another quote.`, "booking_cancelled");
+  await toCustomer(b, "booking_cancelled", `${b.provider_name} cancelled the booking`, "You can choose another quote.");
   return { ok: true };
 }
 
@@ -224,6 +246,7 @@ export async function customerCancelBooking(userId: string, bookingId: string, r
   await event(b, "booking_cancelled", "user", { by: "customer", approval_id: approvalId });
   await backToOptions(b, from === "requested" ? "WAITING_FOR_PROVIDER" : "CONFIRMED", "user", "booking_cancelled");
   await say(b, `You cancelled the booking with ${b.provider_name}. No charge. ${from === "confirmed" ? "They've been told." : "They hadn't confirmed yet."} You can choose another quote.`, "booking_cancelled");
+  await toProvider(b, "booking_cancelled", "The customer cancelled the booking", from === "confirmed" ? "The visit is off. No charge applies." : "The request was withdrawn before you confirmed.");
   return { ok: true };
 }
 
@@ -247,6 +270,7 @@ export async function respondToProposal(userId: string, bookingId: string, accep
     await consume(approvalId);
     await event(b, "booking_rescheduled", "user", { approval_id: approvalId });
     await say(b, `You accepted the new time: ${formatIst(proposed)}. ${b.provider_name} has been told.`, "booking_rescheduled");
+    await toProvider(b, "booking_rescheduled", "The customer accepted your new time", `Visit: ${formatIst(proposed)}.`);
   } else {
     const { data } = await systemWriter()
       .from("bookings")
@@ -258,6 +282,7 @@ export async function respondToProposal(userId: string, bookingId: string, accep
     if (!data?.length) return fail("This booking changed in the meantime. Refresh the page.");
     await event(b, "booking_reschedule_declined", "user");
     await say(b, `You kept the original time${b.scheduled_for ? ` (${formatIst(b.scheduled_for)})` : ""}. ${b.provider_name} has been told.`, "booking_reschedule_declined");
+    await toProvider(b, "booking_reschedule_declined", "The customer kept the original time", b.scheduled_for ? `Visit: ${formatIst(b.scheduled_for)}.` : "The original time stands.");
   }
   return { ok: true };
 }
@@ -292,5 +317,6 @@ export async function confirmCompletion(userId: string, bookingId: string): Prom
       .in("status", ["pending", "in_progress"]);
   }
   await say(b, `You confirmed the work with ${b.provider_name} is done. This task is complete. Thank you for using SwaDe.`, "booking_completed");
+  await toProvider(b, "booking_completed", "The customer confirmed the job is done", "Thank you. The booking is complete.");
   return { ok: true };
 }

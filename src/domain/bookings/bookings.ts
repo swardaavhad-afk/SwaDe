@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { normalizeIndianMobile } from "@/domain/auth/schemas";
-import { formatInr, PRICE_TYPE_LABELS, rupeesToMinor, type PriceType } from "@/domain/quotes/quotes";
+import { formatInr, rupeesToMinor, type PriceType } from "@/domain/quotes/quotes";
+
+const PRICE_KIND: Record<PriceType, string> = {
+  fixed: "fixed price",
+  estimate: "estimate, final price may change",
+  inspection_first: "price set after inspection",
+};
 
 /**
  * Phase 9: booking. Pure rules (validation, honest wording, time handling).
@@ -152,7 +158,7 @@ export function priceLine(p: { priceType: PriceType; amountMinor: number | null;
   const amount = p.amountMinor !== null ? formatInr(p.amountMinor) : "Price after inspection";
   const visit =
     p.visitChargeMinor === null ? "" : p.visitChargeMinor === 0 ? " · free visit" : ` · visit charge ${formatInr(p.visitChargeMinor)}`;
-  return `${amount}${visit} (${PRICE_TYPE_LABELS[p.priceType].toLowerCase()})`;
+  return `${amount}${visit} (${PRICE_KIND[p.priceType]})`;
 }
 
 /** "Sat, 30 Nov, 10:30 am" in India time. */

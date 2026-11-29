@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-29: In-app notifications (Phase 13 lite, verified live)
+### Added
+- Migration `20261129190000_notifications.sql`: `notifications` (immutable content, `read_at` once, in-app links only), RLS + column grants.
+- `src/server/notifications/`: best-effort `notify()`; provider-side routing (owner in the app, or SwaDe staff for assisted providers). Hooked into quote dispatch, quote replies, booking requests and every booking lifecycle event (each side is told about the other side's action; never about their own).
+- `/app/notifications` (open marks read and follows the link; mark all read); unread badge in the workspace sidebar and the provider header.
+- 9 live checks in `test:rls` (148/148) and notification asserts in `test:e2e-bookings` (9/9 at 390 and 1280px); quotes 11/11; browser probe of the page, badge, open-marks-read and mark-all.
+- Mobile header bell with the unread count (the sidebar badge was only visible inside the menu on phones).
+
+## 2026-11-29: Phase 9 verification fixes
+### Fixed
+- Plans that can't book (quotations-only, errands, events) showed "Track" and "Confirm it's done" as Ready. Availability now comes from `availabilityFor()` in the capability registry: those steps are available only in plans with a bookable step (caught by `test:e2e-workspace`).
+- The track step started when the booking request was sent; it now starts when the provider confirms.
+- Booking panel buttons had no spacing; the price line read "(estimate (final price may change))".
+### Tests
+- `test:e2e-bookings`: two test bugs fixed (waited for a transient success message; returned before a re-chosen booking request appeared). Passed 9/9 at 390px and 1280px on the Phase 9 build, and 9/9 at 390px on the final build.
+
 ## 2026-11-29: Phase 9 booking (migration applied; DB verified, browser journey partly verified)
 ### Founder decisions
 - Contact details go to the provider only after they confirm (D40). Customers pay providers directly; SwaDe takes no payment (D41). Cancelling is free at any time, with explicit confirmation (D42).

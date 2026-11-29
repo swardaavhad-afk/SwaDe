@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { Suspense } from "react";
 import { Container } from "@/components/ui/container";
+import { unreadCount } from "@/server/notifications/queries";
 
 /** Provider-facing pages (inbox). Signed-in providers only; checked in each page. */
 export default function ProviderLayout({ children }: LayoutProps<"/">) {
@@ -18,6 +20,12 @@ export default function ProviderLayout({ children }: LayoutProps<"/">) {
             <Link href="/providers/join" className="rounded-full px-3 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
               My listing
             </Link>
+            <Link href="/app/notifications" className="rounded-full px-3 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
+              Notifications
+              <Suspense fallback={null}>
+                <UnreadBadge />
+              </Suspense>
+            </Link>
           </nav>
         </Container>
       </header>
@@ -26,4 +34,15 @@ export default function ProviderLayout({ children }: LayoutProps<"/">) {
       </main>
     </div>
   );
+}
+
+/** Unread count for the signed-in user (RLS). Session-dependent: rendered inside Suspense. */
+async function UnreadBadge() {
+  const n = await unreadCount();
+  return n > 0 ? (
+    <span className="ml-1.5 rounded-full bg-accent px-1.5 py-0.5 text-xs font-medium text-white" data-testid="unread-count">
+      {n > 99 ? "99+" : n}
+      <span className="sr-only"> unread</span>
+    </span>
+  ) : null;
 }

@@ -6,7 +6,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 
 /** Mobile top bar with a slide-in drawer holding the (server-rendered) sidebar. */
-export function MobileNav({ children }: { children: ReactNode }) {
+/** `actions`: server-rendered controls shown next to the menu button (e.g. the notifications bell). */
+export function MobileNav({
+  children,
+  actions,
+}: {
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -26,21 +33,37 @@ export function MobileNav({ children }: { children: ReactNode }) {
         <Link href="/app" aria-label="New task">
           <Logo />
         </Link>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Open menu"
-          aria-expanded={open}
-          aria-controls="workspace-drawer"
-          className="inline-flex size-10 items-center justify-center rounded-full hover:bg-surface-muted"
-        >
-          <Menu className="size-5" aria-hidden />
-        </button>
+        <div className="flex items-center gap-1">
+          {actions}
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={open}
+            aria-controls="workspace-drawer"
+            className="inline-flex size-10 items-center justify-center rounded-full hover:bg-surface-muted"
+          >
+            <Menu className="size-5" aria-hidden />
+          </button>
+        </div>
       </div>
       {open ? (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-ink/30" onClick={() => setOpen(false)} />
-          <div id="workspace-drawer" className="absolute inset-y-0 left-0 flex w-[84%] max-w-80 flex-col bg-paper shadow-[var(--shadow-lift)]">
+        <div
+          className="fixed inset-0 z-50"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+        >
+          <button
+            type="button"
+            aria-label="Close menu"
+            className="absolute inset-0 bg-ink/30"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            id="workspace-drawer"
+            className="absolute inset-y-0 left-0 flex w-[84%] max-w-80 flex-col bg-paper shadow-[var(--shadow-lift)]"
+          >
             <div className="flex h-14 items-center justify-between border-b border-line px-4">
               <Logo />
               <button

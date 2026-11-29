@@ -1,6 +1,6 @@
 import { requiresApproval, riskOf, type RiskLevel } from "@/domain/approvals/risk";
 import type { Intent } from "@/domain/intents/catalog";
-import { CAPABILITIES, type Availability, type ExecutionMode, type StepKind } from "./capabilities";
+import { CAPABILITIES, type Availability, type ExecutionMode, type StepKind, availabilityFor } from "./capabilities";
 
 /**
  * Deterministic plan templates per intent. The AI never invents steps.
@@ -102,8 +102,10 @@ export function buildPlan(intent: Intent): PlanDraft | null {
   const template = TEMPLATES[intent];
   if (!template) return null;
 
+  const kinds = template.steps.map((s) => s.kind);
   const steps = template.steps.map((spec, i): PlanStepDraft => {
     const cap = CAPABILITIES[spec.kind];
+    const availability = availabilityFor(spec.kind, kinds); // registry decides (e.g. tracking only where booking exists)
     const action = spec.gates ?? cap.action;
     const risk = action ? riskOf(action) : null;
     // Approval steps always require approval; others follow the central risk table.
@@ -123,7 +125,7 @@ export function buildPlan(intent: Intent): PlanDraft | null {
       risk,
       requiresApproval: needsApproval,
       executionMode: cap.mode,
-      availability: cap.availability,
+      availability,
       status,
       dependsOn: i === 0 ? [] : [i],
       result,

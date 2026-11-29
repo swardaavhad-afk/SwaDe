@@ -134,6 +134,11 @@ function istLocal(days, hhmm) {
   return `${d.toISOString().slice(0, 10)}T${hhmm}`;
 }
 
+const { error: nTableErr } = await admin.from("notifications").select("id").limit(1);
+const HAS_NOTIFICATIONS = nTableErr?.code !== "PGRST205";
+const notificationsOf = async (userId) =>
+  (await admin.from("notifications").select("kind, title, body, link").eq("user_id", userId).order("created_at")).data ?? [];
+
 const taskState = async () => (await admin.from("tasks").select("state").eq("id", taskId).single()).data?.state;
 const bookingsOf = async () =>
   (await admin.from("bookings").select("id, provider_id, status, cancelled_by, scheduled_for, contact_phone, service_address, final_amount_minor").eq("task_id", taskId).order("created_at")).data ?? [];
@@ -193,7 +198,11 @@ async function approveBooking() {
   );
   await tickIn(cPage, '[aria-label="Approval request"]');
   await clickIn(cPage, '[aria-label="Approval request"]', "Approve");
-  await cPage.waitFor(`document.querySelector('[data-testid=booking]')`, { label: "booking panel", timeout: LONG });
+  // The panel may still show an earlier (declined / cancelled) booking: wait for the new request.
+  await cPage.waitFor(
+    `!document.querySelector('[aria-label="Approval request"]') && document.querySelector('[data-testid=booking]')?.innerText.includes('Waiting for the provider to confirm')`,
+    { label: "new booking request shown", timeout: LONG },
+  );
 }
 
 try {
@@ -265,6 +274,13 @@ try {
     await tag$(pPageA, "[data-testid=booking-job]", nameA, "job");
     const html = await pPageA.eval("document.documentElement.outerHTML");
     expect(!html.includes("9812345678") && !html.includes(ADDRESS) && !html.includes(customer.name), "customer details leaked before confirmation");
+    if (HAS_NOTIFICATIONS) {
+      const ns = await notificationsOf(providerUserA.id);
+      const req = ns.find((x) => x.kind === "booking_request");
+      expect(req && req.link === "/providers/inbox", `provider notified of the booking request: ${JSON.stringify(ns)}`);
+      const text = JSON.stringify(ns);
+      expect(!text.includes("9812345678") && !text.includes(ADDRESS) && !text.includes(customer.name), "customer details in a provider notification");
+    }
   });
 
   await step("the provider declines: nothing is shared and the customer can choose again", async () => {
@@ -320,6 +336,12 @@ try {
     const t = await cPage.text();
     expect(t.includes("Bring the old tap") && t.includes("11:00"), "time and note shown");
     expect(!(await cPage.eval("document.documentElement.outerHTML")).includes(fxB.phone), "provider phone leaked to customer");
+    if (HAS_NOTIFICATIONS) {
+      const ns = await notificationsOf(customer.id);
+      const c = ns.find((x) => x.kind === "booking_confirmed");
+      expect(c && c.link === `/app/tasks/${taskId}`, `customer notified of the confirmation: ${JSON.stringify(ns.map((x) => x.kind))}`);
+      expect(ns.some((x) => x.kind === "quote_received") && ns.some((x) => x.kind === "booking_declined"), "quote and decline notifications");
+    }
     if (SHOTS) await cPage.screenshot(`${SHOTS}/b2-confirmed-${WIDTH}.png`);
   });
 

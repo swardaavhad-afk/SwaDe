@@ -165,9 +165,19 @@ With a lowercase drive letter as the working directory (as some VS Code terminal
 | `npm run check` | ✅ typecheck, lint, **262** unit tests (18 files). New `bookings.test.ts` (14: India-time input, visit-time limits, phone/address validation, final price, honest statuses incl. expiry and who cancelled, price wording, approval summary states payment + sharing and stays ≤ 500 chars, booking transitions and completion guard); booking tool tests (exact approved quote, no contact details in the step result) |
 | `next build` | ✅ |
 | `npm run test:rls` | ✅ **139/139**: no booking without an approved approval; contact details and amount must match the approval; one active booking per task; users can't write; customer + booked provider read, others don't; contact columns and customer id not readable; contact via `booking_contact()` only after confirming and only for that provider; forward-only status; confirmed needs a time; reschedule only while active and in the future; contact immutable; closing the task cancels the booking and erases contact details; anon none |
-| `npm run test:e2e-bookings` | ⏳ **Partly verified.** Clean run at 390px: steps 1–3 ✅ (both providers quote; choosing a quote shows the high-risk approval with the exact phone/address and "pay directly", nothing booked before approval; approving creates the request through the audited executor, the provider sees the job without the customer's name/phone/address). Steps 4–9 (decline, customer cancel, confirm with time, reschedule, start/done, completion + erasure) **not yet passed** |
+| `npm run test:e2e-bookings` | ✅ **9/9 at 390px and 1280px** on the final Phase 9 build (after the fixes below). Earlier partial run: Clean run at 390px: steps 1–3 ✅ (both providers quote; choosing a quote shows the high-risk approval with the exact phone/address and "pay directly", nothing booked before approval; approving creates the request through the audited executor, the provider sees the job without the customer's name/phone/address). Steps 4–9 (decline, customer cancel, confirm with time, reschedule, start/done, completion + erasure) **not yet passed** |
 
 ### Why steps 4–9 haven't passed yet
 - One real test bug, fixed: after a provider action the page refreshes and the form holding the success message unmounts, so the test now waits for the card's new status (the lasting feedback) instead of the transient message.
 - Then repeated network outages between this machine and Supabase: `fetch failed`, queries up to 27 s (p95 9.8 s at worst; even google.com ~1 s), sign-in and task-creation timeouts. Fixtures from interrupted runs were removed with `scripts/cleanup-test-data.mjs` (0 left).
 - Also found and fixed during setup: one account can own only one business (`providers_owner_unique`), so the journey uses two provider accounts.
+
+### Phase 9 verified (2026-11-29, final build)
+| Journey | 390px | 1280px |
+| --- | --- | --- |
+| `test:e2e-bookings` | ✅ 9/9 | ✅ 9/9 |
+| `test:e2e-quotes` | ✅ 11/11 | ✅ 11/11 |
+| `test:e2e-providers` | ✅ 23/23 | ✅ 23/23 |
+| `test:e2e-workspace` | ✅ | ✅ |
+
+Found by these runs and fixed: quotation-only / errand / event plans showed "Track" and "Confirm it's done" as Ready (now `availabilityFor()`: only in plans that can book); the track step started before the provider confirmed; booking panel spacing and price wording. Runs that failed on network outages (`fetch failed`, multi-second queries, page loads over 15 s) were re-run once the connection was stable; leftovers were removed with `scripts/cleanup-test-data.mjs` (0 left).

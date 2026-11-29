@@ -352,7 +352,7 @@ try {
     expect(/\/app$/.test(await page.path()), "task should not be created yet");
     await shot("03-emergency");
     await page.click("It's not an emergency, save the task");
-    await page.waitFor(`/\\/app\\/tasks\\/[0-9a-f-]{36}/.test(location.pathname)`, { label: "task created after confirmation" });
+    await page.waitFor(`/\\/app\\/tasks\\/[0-9a-f-]{36}/.test(location.pathname)`, { label: "task created after confirmation", timeout: 90000 /* creation + planning (backlog X.12) */ });
   });
 
   await step("cancelling needs confirmation, then closes the task", async () => {

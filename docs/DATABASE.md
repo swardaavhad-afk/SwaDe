@@ -14,6 +14,7 @@
 | `20261129130000_cancel_requests_on_close_fix.sql` | Fixes found by `test:rls`/e2e: cancel-on-close trigger never fired (`update of closed_at` ignores columns set by BEFORE triggers); quotes blocked account/provider deletion (FK set-null vs immutability, now allowed for exactly those fields); `approval_id` FK `restrict` → `no action` so account-deletion cascades succeed | ✅ (confirmed 2026-11-28: `test:rls` "closing a task cancels its open requests" passes) |
 | `20261129150000_quote_rounds.sql` | 8.8 ask more providers: transitions `WAITING_FOR_PROVIDER → PLANNED`, `OPTIONS_READY → PLANNED` (customer only, checked in `checkTransition`). Trigger `quote_requests_cap()`: at most 15 requests per task (advisory lock per task; row-level so multi-row inserts count). Keep in sync with `MAX_PROVIDERS_PER_TASK` (parity test) | ✅ 2026-11-28 (`test:rls` 121/121) |
 | `20261129170000_bookings.sql` | Phase 9. Transition `CONFIRMED → OPTIONS_READY`. Enum `booking_status`. Table `bookings` (guard trigger: approval coverage incl. amount and exact contact details, matches its quote, quote valid, starts requested, forward-only status, no confirmation after expiry, immutable scope with erasures allowed, reschedule only while active and in the future; one active per task). `booking_contact()` (security definer: provider only, confirmed/in progress only). Trigger: closing a task cancels the active booking and erases contact details. RLS: customer own, provider own; column grants exclude customer id, contact details, staff notes | ✅ 2026-11-29 (`test:rls` 139/139) |
+| `20261129190000_notifications.sql` | Phase 13 lite. Table `notifications` (recipient, kind, title ≤ 140, body ≤ 400, in-app link only, optional task). Guard: content immutable, `read_at` set once. RLS: recipient reads and marks read own; grants: select (no `user_id`), update (`read_at`) only; inserts server-only | ✅ 2026-11-29 (`test:rls` 148/148) |
 
 **How to apply:** Supabase Dashboard → SQL Editor → paste the file → Run. (Or, once the Supabase CLI is linked: `npx supabase db push`.)
 Applied migrations are never edited. Changes go in a new file.
@@ -95,3 +96,8 @@ Tables are added only when their phase needs them.
 | Table | Purpose | RLS / grants |
 | --- | --- | --- |
 | `bookings` | One per booking request: quote, provider (+ name snapshot), approval, channel, status `requested → confirmed → in_progress → completed` / `declined` / `cancelled` (+ `cancelled_by`), price snapshot (type, approved amount, visit charge), preferred time, contact name/phone/address (shared after confirmation, erased on close), `scheduled_for`, provider note, proposed new time + note, decline/cancel reason, provider-stated final price + `provider_done_at`, internal `sent_by`/`contact_note`, `expires_at` (24 h), timestamps | Customer: own. Provider: bookings addressed to their business. Granted columns exclude `user_id`, `approval_id`, contact details, `sent_by`, `contact_note`. Contact via `booking_contact()` only. Server-written |
+
+## Phase 13 lite tables (notifications)
+| Table | Purpose | RLS / grants |
+| --- | --- | --- |
+| `notifications` | One row per recipient: kind, title, body, in-app link, optional task, `read_at` | Recipient: select own (no `user_id` column), update `read_at` only (once). Server-written |

@@ -82,7 +82,7 @@ describe("honest booking status", () => {
 
 describe("price and approval wording", () => {
   it("labels estimates and inspection prices as such", () => {
-    expect(priceLine({ priceType: "estimate", amountMinor: 120000, visitChargeMinor: 0 })).toBe("₹1,200 · free visit (estimate (final price may change))");
+    expect(priceLine({ priceType: "estimate", amountMinor: 120000, visitChargeMinor: 0 })).toBe("₹1,200 · free visit (estimate, final price may change)");
     expect(priceLine({ priceType: "inspection_first", amountMinor: null, visitChargeMinor: 20000 })).toContain("Price after inspection");
   });
   it("states payment and contact sharing, and fits the approval summary limit", () => {

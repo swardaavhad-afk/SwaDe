@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
+import { NotificationBell } from "@/components/workspace/notification-bell";
 import { MobileNav } from "@/components/workspace/mobile-nav";
 import { SidebarContent, SidebarSkeleton } from "@/components/workspace/sidebar";
 import { requireOnboardedUser } from "@/server/auth/dal";
@@ -33,7 +34,13 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
         </div>
       </aside>
 
-      <MobileNav>
+      <MobileNav
+        actions={
+          <Suspense fallback={null}>
+            <NotificationBell />
+          </Suspense>
+        }
+      >
         <Suspense fallback={<SidebarSkeleton />}>
           <SidebarContent />
         </Suspense>

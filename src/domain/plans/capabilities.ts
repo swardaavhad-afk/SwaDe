@@ -61,3 +61,15 @@ export const CAPABILITIES: Record<StepKind, Capability> = {
   confirm_completion: { mode: "direct", availability: "available", arrivesIn: null, action: null },
   feedback: { mode: "direct", availability: "coming_soon", arrivesIn: "Feedback (Phase 14)", action: null },
 };
+
+/**
+ * Availability of a step within a given plan. The registry stays the single
+ * source: steps that follow a booking (tracking, confirming completion) are
+ * only real in plans that contain a bookable step; elsewhere they're "coming soon".
+ */
+export function availabilityFor(kind: StepKind, planKinds: readonly StepKind[]): Availability {
+  const base = CAPABILITIES[kind].availability;
+  if (kind !== "track" && kind !== "confirm_completion") return base;
+  const canBook = planKinds.includes("book") && CAPABILITIES.book.availability === "available";
+  return canBook ? base : "coming_soon";
+}

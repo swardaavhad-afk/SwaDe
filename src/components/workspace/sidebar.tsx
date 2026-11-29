@@ -1,8 +1,9 @@
-import { LogOut, Plus, Settings } from "lucide-react";
+import { Bell, LogOut, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { TERMINAL_STATES } from "@/domain/tasks/states";
 import { signOutAction } from "@/server/auth/actions";
 import { requireOnboardedUser } from "@/server/auth/dal";
+import { unreadCount } from "@/server/notifications/queries";
 import { listMyTasks, type TaskListItem } from "@/server/tasks/queries";
 import { SidebarLink } from "./sidebar-link";
 import { StateDot } from "./state-badge";
@@ -11,7 +12,7 @@ const CLOSED_PREVIEW = 5;
 
 /** Workspace navigation. Server component: render inside <Suspense>. */
 export async function SidebarContent() {
-  const [{ profile }, tasks] = await Promise.all([requireOnboardedUser("/app"), listMyTasks()]);
+  const [{ profile }, tasks, unread] = await Promise.all([requireOnboardedUser("/app"), listMyTasks(), unreadCount()]);
   const active = tasks.filter((t) => !TERMINAL_STATES.has(t.state));
   const closed = tasks.filter((t) => TERMINAL_STATES.has(t.state));
 
@@ -48,6 +49,15 @@ export async function SidebarContent() {
 
       <div className="space-y-1 border-t border-line p-3">
         <p className="truncate px-3 pb-1 text-xs text-ink-subtle">Signed in as {profile.full_name}</p>
+        <SidebarLink href="/app/notifications">
+          <Bell className="size-4" aria-hidden /> Notifications
+          {unread > 0 ? (
+            <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-white" data-testid="unread-count">
+              {unread > 99 ? "99+" : unread}
+              <span className="sr-only"> unread</span>
+            </span>
+          ) : null}
+        </SidebarLink>
         <SidebarLink href="/app/settings">
           <Settings className="size-4" aria-hidden /> Settings
         </SidebarLink>

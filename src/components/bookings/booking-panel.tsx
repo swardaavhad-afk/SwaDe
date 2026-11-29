@@ -80,8 +80,12 @@ export function BookingPanel({ booking, earlier }: { booking: BookingRow; earlie
           <CustomerBookingForm bookingId={booking.id} mode="proposal" />
         </div>
       ) : null}
-      {active ? <CustomerBookingForm bookingId={booking.id} mode="complete" /> : null}
-      {booking.status === "requested" || booking.status === "confirmed" ? <CustomerBookingForm bookingId={booking.id} mode="cancel" /> : null}
+      {active || booking.status === "requested" ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {active ? <CustomerBookingForm bookingId={booking.id} mode="complete" /> : null}
+          {booking.status === "requested" || booking.status === "confirmed" ? <CustomerBookingForm bookingId={booking.id} mode="cancel" /> : null}
+        </div>
+      ) : null}
       {earlier.length > 0 ? (
         <details className="text-xs text-ink-subtle">
           <summary className="cursor-pointer">Earlier booking requests ({earlier.length})</summary>

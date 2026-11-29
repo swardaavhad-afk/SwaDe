@@ -5,7 +5,7 @@ import { missingFields } from "@/domain/ai/turn-outcome";
 import { INTENTS } from "@/domain/intents/catalog";
 import { quickRead } from "@/domain/intents/quick-classifier";
 import { buildQuotationBrief } from "./brief";
-import { CAPABILITIES, STEP_KINDS } from "./capabilities";
+import { availabilityFor, CAPABILITIES, STEP_KINDS } from "./capabilities";
 import { applyRequirementsInput, requirementsInputSchema, seedRequirementsFromQuickRead } from "./requirements-input";
 import { buildPlan, isPlannable } from "./templates";
 import { isAutoRunnable } from "@/domain/execution/tools";
@@ -40,8 +40,9 @@ describe("plan templates", () => {
       });
 
       it("takes mode and availability from the capability registry only", () => {
+        const kinds = plan.steps.map((s) => s.kind);
         for (const s of plan.steps) {
-          expect(s.availability).toBe(CAPABILITIES[s.kind].availability);
+          expect(s.availability).toBe(availabilityFor(s.kind, kinds));
           expect(s.executionMode).toBe(CAPABILITIES[s.kind].mode);
         }
       });
@@ -68,6 +69,16 @@ describe("plan templates", () => {
       });
     });
   }
+
+  it("tracking and completion are only offered in plans that can book", () => {
+    const step = (intent: Parameters<typeof buildPlan>[0], kind: string) => buildPlan(intent)!.steps.find((s) => s.kind === kind)!;
+    expect(step("find_and_book", "track").availability).toBe("available");
+    expect(step("find_and_book", "confirm_completion").availability).toBe("available");
+    for (const intent of ["get_quotations", "arrange_task", "plan_event"] as const) {
+      expect(step(intent, "track").availability, intent).toBe("coming_soon");
+    }
+    expect(step("get_quotations", "confirm_completion").availability).toBe("coming_soon");
+  });
 
   it("search, quotes and booking (Phase 9) are available; errands, payments and feedback are not yet", () => {
     for (const kind of ["find_providers", "compare_options", "send_requests", "collect_quotes", "book", "track", "confirm_completion"] as const) {

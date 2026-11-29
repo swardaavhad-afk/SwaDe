@@ -1,6 +1,7 @@
 import "server-only";
 import { BOOKING_TTL_HOURS, priceLine, type BookingScope } from "@/domain/bookings/bookings";
 import type { PriceType } from "@/domain/quotes/quotes";
+import { notifyProviderSide } from "@/server/notifications/notify";
 import { systemWriter } from "@/server/system/admin-client";
 import { transitionPath } from "@/server/tasks/transitions";
 
@@ -71,6 +72,14 @@ export async function dispatchBooking(params: {
     .select("id")
     .single();
   if (error || !data) throw new Error(`booking insert failed: ${error?.code ?? "no row"}`);
+  await notifyProviderSide(scope.provider.id, channel, {
+    kind: "booking_request",
+    title: channel === "provider_inbox" ? "New booking request" : `Call ${scope.provider.name} to confirm a booking`,
+    body:
+      channel === "provider_inbox"
+        ? `A customer chose your quote. Confirm a visit time or decline within ${BOOKING_TTL_HOURS} hours.`
+        : `${scope.provider.name} doesn't use the SwaDe app. Confirm a visit time with them and record it.`,
+  });
   return { bookingId: data.id, channel, providerName: scope.provider.name };
 }
 
@@ -83,14 +92,8 @@ export async function afterBookingDispatch(params: {
   scope: BookingScope;
 }) {
   const admin = systemWriter();
-  const { userId, taskId, planId, result, scope } = params;
-  await admin
-    .from("task_steps")
-    .update({ status: "in_progress" })
-    .eq("plan_id", planId)
-    .eq("user_id", userId)
-    .eq("kind", "track")
-    .eq("status", "pending");
+  const { userId, taskId, result, scope } = params;
+  // The track step starts only once the provider confirms (lifecycle.confirmBooking).
   await transitionPath({
     taskId,
     userId,
