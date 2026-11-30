@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useActionState, useRef, useState, useTransition } from "react";
 import { roundPoint, type LatLng } from "@/domain/geo/nearby";
 import { setLocationAction, type LocationFormState } from "@/server/geo/actions";
+import { PlaceSearch } from "./place-search";
 
 const MapView = dynamic(() => import("./map-view").then((m) => m.MapView), {
   ssr: false,
@@ -16,7 +17,7 @@ const idle: LocationFormState = { status: "idle" };
 const SOURCE_COPY = {
   device: "Your device location (rounded to about 100 m)",
   map_pin: "A pin you placed on the map",
-  area: "The center of the area you chose (approximate)",
+  area: "The center of the area or place you chose (approximate)",
 } as const;
 
 export interface AreaOption {
@@ -26,8 +27,9 @@ export interface AreaOption {
 }
 
 /**
- * Where the service is needed. Three honest options:
+ * Where the service is needed. Honest options:
  * - device location (only after the user taps the button; browser asks permission),
+ * - a place searched on OpenStreetMap (approximate center),
  * - a pin on the map (manual adjustment),
  * - an area from the list (approximate fallback).
  * Coordinates are rounded in the browser AND on the server, and deleted when the task closes.
@@ -86,7 +88,8 @@ export function LocationPicker({
     );
   }
 
-  const fallbackCenter = current ?? areas[0]?.center ?? { lat: 20.0, lng: 73.79 };
+  // Without a location yet, the map opens on India; the user zooms or searches.
+  const fallbackCenter = current ?? { lat: 21.0, lng: 78.9 };
   const busy = pending || locating;
 
   return (
@@ -128,12 +131,19 @@ export function LocationPicker({
         </button>
       </div>
 
+      <div className="mt-3">
+        <PlaceSearch
+          disabled={busy}
+          onPick={(p) => submit({ lat: String(p.lat), lng: String(p.lng), placeLabel: p.label })}
+        />
+      </div>
+
       {mapOpen ? (
         <div className="mt-3 space-y-2">
           <p className="text-xs text-ink-subtle">Tap the map where the service is needed.</p>
           <MapView
             center={fallbackCenter}
-            zoom={14}
+            zoom={current ? 14 : 5}
             you={current}
             pin={pin}
             onPick={(p) => setPin(roundPoint(p))}

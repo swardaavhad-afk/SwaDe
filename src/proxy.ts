@@ -42,6 +42,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip static assets and metadata files.
-  matcher: ["/((?!_next/static|_next/image|icons/|favicon|icon.svg|apple-icon.png|manifest.webmanifest|robots.txt|sitemap.xml).*)"],
+  // Skip static assets, metadata files and the native API (bearer tokens, no cookie session to refresh).
+  matcher: ["/((?!_next/static|_next/image|icons/|favicon|icon.svg|apple-icon.png|manifest.webmanifest|robots.txt|sitemap.xml|api/v1/).*)"],
 };

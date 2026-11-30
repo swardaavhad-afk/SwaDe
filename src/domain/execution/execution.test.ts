@@ -210,7 +210,7 @@ describe("directory tools (Phase 7)", () => {
   it("says when SwaDe isn't listing providers for a category yet", () => {
     const out = toolFor("find_providers")!.run!(ctx("Amrutdham", [], false));
     expect(out.gap).toBe("not_offered");
-    expect(String(out.note)).toContain("isn't listing providers for Plumbing in the pilot yet");
+    expect(String(out.note)).toContain("isn't listing providers for Plumbing yet");
   });
 
   it("asks the user to choose a service when the category is unknown", () => {
@@ -218,10 +218,11 @@ describe("directory tools (Phase 7)", () => {
     expect(out.gap).toBe("no_category");
   });
 
-  it("says when the area isn't covered at all", () => {
+  it("asks for a better location when the place couldn't be put on the map", () => {
     const out = toolFor("find_providers")!.run!(ctx("Kothrud, Pune", []));
-    expect(String(out.note)).toContain("doesn't cover Kothrud, Pune yet");
-    expect(String(out.note)).toContain("Amrutdham, Nashik");
+    expect(out.gap).toBe("location_unplaced");
+    expect(String(out.note)).toContain(`couldn't find "Kothrud, Pune" on the map`);
+    expect(String(out.note)).not.toMatch(/pilot|doesn't cover/);
   });
 
   it("compares only what was found, with unknowns shown as unknown", () => {

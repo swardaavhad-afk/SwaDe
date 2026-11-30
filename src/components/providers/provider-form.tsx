@@ -65,7 +65,7 @@ export function ProviderForm({ mode, areas, categories }: { mode: "staff" | "sel
         label="What you offer"
         name="description"
         optional
-        placeholder="e.g. Repairs and installation, same-day visits in Amrutdham"
+        placeholder="e.g. Repairs and installation, same-day visits within 5 km"
         defaultValue={v("description")}
       />
 
@@ -146,7 +146,7 @@ export function ProviderForm({ mode, areas, categories }: { mode: "staff" | "sel
         />
       </div>
 
-      <Field label="Areas served" error={err?.fields?.areaSlugs}>
+      <Field label="Areas served" optional hint="Optional when you pin a base location below: then customers within your service radius find you anywhere." error={err?.fields?.areaSlugs}>
         {({ describedBy }) => (
           <div aria-describedby={describedBy} className="flex flex-wrap gap-2">
             {areas.map((a) => (
@@ -155,7 +155,7 @@ export function ProviderForm({ mode, areas, categories }: { mode: "staff" | "sel
                   type="checkbox"
                   name="areaSlugs"
                   value={a.slug}
-                  defaultChecked={err ? list("areaSlugs").includes(a.slug) : areas.length === 1}
+                  defaultChecked={err ? list("areaSlugs").includes(a.slug) : false}
                   className="accent-[var(--accent)]"
                 />
                 {a.locality}, {a.city}
@@ -211,7 +211,7 @@ export function ProviderForm({ mode, areas, categories }: { mode: "staff" | "sel
             label="Source note"
             name="sourceNote"
             required
-            placeholder="e.g. Met at Amrutdham market on 28 Nov. Agreed to be listed and contacted."
+            placeholder="e.g. Met at the local market on 28 Nov. Agreed to be listed and contacted."
             hint="Required for every record. Never add providers from scraped websites or directories."
             defaultValue={v("sourceNote")}
             error={err?.fields?.sourceNote}

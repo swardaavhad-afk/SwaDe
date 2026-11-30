@@ -127,7 +127,7 @@ export function ProfileForm({ defaults, areas, categories }: { defaults: Profile
         <TextField label="Languages" name="languages" optional defaultValue={v("languages", defaults.languages.join(", "))} error={err?.fields?.languages} />
       </div>
 
-      <Field label="Areas served" error={err?.fields?.areaSlugs}>
+      <Field label="Areas served" optional hint="Optional when you pin a base location below: then customers within your service radius find you anywhere." error={err?.fields?.areaSlugs}>
         {({ describedBy }) => (
           <div aria-describedby={describedBy} className="flex flex-wrap gap-2">
             {areas.map((a) => (

@@ -17,7 +17,7 @@ export default function OpsProvidersPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-4xl text-ink">Providers</h1>
-          <p className="mt-1 text-sm text-ink-muted">Pilot: Amrutdham, Nashik · all catalog services. Only add providers who agreed to be listed. No scraped data.</p>
+          <p className="mt-1 text-sm text-ink-muted">Anywhere in India · all catalog services. Pin a base location so customers nearby find them. Only add providers who agreed to be listed. No scraped data.</p>
         </div>
         <Link href="/ops/providers/new" className={buttonClasses("primary", "sm")}>
           Add provider

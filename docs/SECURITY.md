@@ -39,7 +39,7 @@
 ## Known limitations
 - No CSP header yet.
 - Rate limits: tasks 20/h, user messages 60/h, AI calls 30/task and 100/user/day. These are DB-count based (no distributed limiter yet). Supabase Auth applies its own auth limits.
-- AI circuit breakers (quota 429, setup errors 401/403) are in-memory per server instance.
+- AI circuit breakers (quota 429, setup errors 401/403), native API rate limits and the place-search throttle/cache are in memory per server instance.
 - Privacy and terms are drafts and not legally reviewed.
 
 ## Checklist per phase
@@ -72,3 +72,15 @@
 - Providers can't write `providers` or `provider_events` from the client (RLS checks); every self-service change goes through the server after resolving the business owned by the signed-in user.
 - Business name and phone aren't self-editable; listing decisions by the team can't be undone by the provider; verification can't be set by anyone until Phase 14 (DB).
 - Profile history records changed field names, not values. Profile saves are limited to 20 per provider per day; staff review notifications go out only when a review newly opens.
+
+## Native app API and voice (Phase 12)
+- `/api/v1/*` uses bearer tokens only (no cookies, no CORS), so the proxy excludes it; `withApiUser` validates the token with Supabase Auth (network errors → 503, never treated as a rejection) and runs the existing services under RLS with the user's own token. The service-role key is never accepted as a user token (live test).
+- Mutating calls need a client request id (idempotency table, server-only, RLS with no policies); reuse for a different action is refused (409).
+- Confirmations are bound to the exact approval/booking state with a sha256 token; stale or replayed tokens get 409. High-risk actions need an on-screen tap plus acknowledgement (428 otherwise); a spoken "yes" is accepted only for medium risk and only from a strict word list (D52).
+- Per-user rate limits on the native API are in memory per server instance (a shared store is needed when scaling out).
+- Android: no service-role key or other backend secret in the app; tokens are encrypted with an AndroidKeyStore AES-GCM key; no transcript logging; `allowBackup=false`; cleartext HTTP only in debug builds; the exported activity's "talk" intent requires a per-process secret, so other apps can't make SwaDe start listening.
+- Idempotency rows keep the reply (task title and spoken reply, not the raw transcript) for 24 h.
+
+## Place search (D55)
+- Only the place description is sent to OpenStreetMap Nominatim, after phone numbers, emails, ID numbers and house/flat/building parts are removed (`cleanPlaceQuery`, unit-tested). Queries are never logged; results are rounded to ~100 m.
+- The search action requires a signed-in user and is limited to 10 lookups per minute per user; lookups are serialised to ≤1/s per instance (Nominatim policy). Task points from place lookups are written only after an RLS-scoped read of the task, and are cleared when the written location changes.

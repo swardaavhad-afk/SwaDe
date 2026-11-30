@@ -195,3 +195,28 @@
 ## D50: Providers can pause and resume themselves, not override the team
 - **Decision:** A provider can take their listing out of new searches and bring it back; if the SwaDe team unlisted them, only the team can relist.
 - **Why:** Self-service for holidays or busy weeks, without letting a provider undo a moderation decision.
+
+## D51: The founder lifted the voice-epic gate (Phase 12)
+- **Decision:** On 2026-11-29 the founder directed Phase 12, "Hey SwaDe" native Android voice assistant, overriding the "do not build until P1–P8" gate in `docs/epics/VOICE_ASSISTANT.md`. The epic's design rules still apply: voice is another interface to the shared engine, never a separate execution path.
+- **Why:** Founder priority call. The gate existed to stop premature work, and the founder has now explicitly asked for the work.
+
+## D52: Voice can't approve high-risk actions; spoken "yes" is strict
+- **Decision:** Paid bookings, booking cancellation and accepting a new visit time need an on-screen tap plus an "I understand" acknowledgement; a spoken yes is refused by the server (`428`). Medium/low-risk approvals accept only an exact whole-utterance yes ("yes", "go ahead", "confirm"…); anything hedged is treated as unclear and nothing happens. Declining is always allowed by voice.
+- **Why:** Speech recognition errors and background speech must never commit the user to money or a provider's time.
+
+## D53: Native app uses the website for forms and photos
+- **Decision:** Steps that need a form, photos or a detailed comparison (choosing providers, choosing a quote, reporting a problem with evidence) are handed off to the website ("opens the website") rather than re-built natively in Phase 12.
+- **Why:** One implementation of each consequential flow; the voice assistant covers conversation, status and confirmations.
+
+## D54: The wake word needs founder-provided Picovoice configuration
+- **Decision:** "Hey SwaDe" detection uses Picovoice Porcupine on the device. It needs a Picovoice AccessKey and a custom keyword file trained in the Picovoice Console (founder account). Until both are supplied the app says the wake word is unavailable and push-to-talk works.
+- **Why:** No free, on-device, custom-wake-word engine works without a vendor account; faking detection (e.g. continuous cloud speech recognition) would break the privacy promise.
+
+## D55: SwaDe is available anywhere in India; locations via OpenStreetMap (founder, 2026-12-01)
+The founder asked for the service to work for everyone, not only the Amrutdham pilot. Discovery is by distance:
+a written or spoken place is looked up on OpenStreetMap Nominatim (free) and stored as an approximate point; users can
+also search a place, pin the map or share their device location. Providers anywhere can list by pinning a base location
+and service radius; listed areas become optional. Honesty is unchanged: where no providers are listed nearby, SwaDe says
+so and offers a wider search or a request for SwaDe to find providers. Supersedes the area restriction in D28 (the
+Amrutdham area stays as data). Nominatim's public instance has a 1 request/second policy; a self-hosted or paid
+instance is needed before high traffic.

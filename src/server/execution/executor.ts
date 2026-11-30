@@ -12,6 +12,8 @@ import { loadDirectory } from "@/server/providers/directory";
 import { loadNearby } from "@/server/geo/nearby";
 import { DEFAULT_MAX_RADIUS_KM } from "@/domain/geo/nearby";
 import { systemWriter } from "@/server/system/admin-client";
+import { pointFromWrittenLocation } from "@/server/geo/location";
+import type { LatLng } from "@/domain/geo/nearby";
 import { afterDispatch, dispatchQuoteRequests } from "@/server/quotes/dispatch";
 import { afterBookingDispatch, bookingScopeFrom, dispatchBooking } from "@/server/bookings/dispatch";
 
@@ -139,8 +141,14 @@ export async function executeStep(userId: string, stepId: string): Promise<Execu
   }
 
   const admin = systemWriter();
-  const point =
+  let point: LatLng | null =
     task.service_lat !== null && task.service_lng !== null ? { lat: Number(task.service_lat), lng: Number(task.service_lng) } : null;
+  // A written location only ("Baner, Pune"): look it up on OpenStreetMap so the
+  // search works by distance anywhere. Falls back to area matching if not found.
+  if (!point && tool?.needsDirectory && task.category) {
+    const written = (task.requirements as { location?: string | null } | null)?.location;
+    point = await pointFromWrittenLocation(userId, task.id, written);
+  }
   const maxRadiusKm = task.search_radius_km !== null ? Number(task.search_radius_km) : DEFAULT_MAX_RADIUS_KM;
   // Read-only inputs load while the step is claimed (they're used only if the claim succeeds).
   const loading = Promise.all([

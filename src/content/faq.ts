@@ -21,7 +21,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Which cities will you cover?",
-    a: "We're starting small so we can do each task well: Amrutdham, Nashik is the first pilot area, for everyday home services. More areas will follow, and we'll list each one here as it opens.",
+    a: "You can use SwaDe anywhere in India. It finds your area on OpenStreetMap and searches providers listed with SwaDe near you. Providers are still joining, so some places have few or none yet: when that happens SwaDe tells you plainly instead of inventing options.",
   },
   {
     q: "What happens to my information?",

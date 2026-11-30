@@ -51,6 +51,7 @@ export async function checkCatalog(
 }
 
 export async function areaIdsFor(slugs: string[]): Promise<string[] | null> {
+  if (slugs.length === 0) return [];
   const { data } = await systemWriter().from("service_areas").select("id, slug").in("slug", slugs).eq("active", true);
   if (!data || data.length !== new Set(slugs).size) return null;
   return data.map((a) => a.id);
@@ -142,7 +143,9 @@ async function insertProvider(
         details: input.serviceDetails,
       })),
     ),
-    admin.from("provider_areas").insert(areaIds.map((a) => ({ provider_id: provider.id, area_id: a }))),
+    areaIds.length
+      ? admin.from("provider_areas").insert(areaIds.map((a) => ({ provider_id: provider.id, area_id: a })))
+      : Promise.resolve({ error: null }),
     input.subcategoryIds.length
       ? admin.from("provider_subcategories").insert(
           input.subcategoryIds.map((s) => ({

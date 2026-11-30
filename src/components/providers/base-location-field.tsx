@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { LatLng } from "@/domain/geo/nearby";
+import { PlaceSearch } from "@/components/geo/place-search";
 
 const MapView = dynamic(() => import("@/components/geo/map-view").then((m) => m.MapView), {
   ssr: false,
@@ -23,9 +24,10 @@ export function BaseLocationField({ center, initial, error }: { center: LatLng; 
         Base location <span className="font-normal text-ink-subtle">(optional)</span>
       </p>
       <p className="text-xs text-ink-subtle">
-        Tap the map where the business works from. It&apos;s kept private: customers only see an approximate distance. Without it, SwaDe
-        matches by the areas served.
+        Search for your area, then tap the map where the business works from. It&apos;s kept private: customers only see an approximate
+        distance. With a base location, customers anywhere within your service radius can find you.
       </p>
+      <PlaceSearch label="Find your area" onPick={(p) => setPin({ lat: p.lat, lng: p.lng })} />
       <MapView center={pin ?? center} zoom={13} pin={pin} onPick={setPin} label="Pick the provider's base location" className="h-56" />
       <input type="hidden" name="baseLat" value={pin ? fix(pin.lat) : ""} />
       <input type="hidden" name="baseLng" value={pin ? fix(pin.lng) : ""} />

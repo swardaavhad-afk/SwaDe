@@ -434,6 +434,12 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      api_idempotency: {
+        Row: { user_id: string; key: string; endpoint: string; status: "pending" | "done"; response: Json | null; created_at: string };
+        Insert: { user_id: string; key: string; endpoint: string; status?: "pending" | "done"; response?: Json | null };
+        Update: { status?: "pending" | "done"; response?: Json | null };
+        Relationships: [];
+      };
       notifications: {
         Row: {
           id: string;

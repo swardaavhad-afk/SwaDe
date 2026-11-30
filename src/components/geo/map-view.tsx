@@ -85,6 +85,8 @@ function drawOverlay(L: typeof import("leaflet"), map: import("leaflet").Map, la
   }
   if (bounds.length > 1) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
   else if (o.you) map.setView([o.you.lat, o.you.lng], Math.max(map.getZoom(), 13));
+  // A pin set from a place search may be off-screen: bring it into view.
+  if (o.pin && !map.getBounds().contains([o.pin.lat, o.pin.lng])) map.setView([o.pin.lat, o.pin.lng], Math.max(map.getZoom(), 14));
 }
 
 export function MapView({

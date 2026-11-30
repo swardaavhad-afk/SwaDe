@@ -9,6 +9,7 @@ import { serverEnv } from "@/lib/env";
 import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { systemWriter } from "@/server/system/admin-client";
+import { clearStaleAreaPoint } from "@/server/geo/stale";
 import { ensurePlan } from "@/server/plans/service";
 import { transitionPath } from "@/server/tasks/transitions";
 import { TASK_ASSISTANT_SYSTEM_PROMPT } from "./prompts";
@@ -262,6 +263,7 @@ export async function runAssistantTurn(userId: string, taskId: string): Promise<
     .eq("id", taskId)
     .eq("user_id", userId);
   if (updErr) console.error("[ai] task update failed", updErr.code);
+  else await clearStaleAreaPoint(userId, taskId, known.success ? known.data.location : null, outcome.requirements.location);
 
   if (outcome.transitions.length) {
     await transitionPath({

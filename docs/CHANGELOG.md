@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-01: SwaDe available anywhere in India (D55) + Phase 12 native voice app
+### Added
+- **Place lookup (OpenStreetMap Nominatim):** a written or spoken location ("Baner, Pune") is placed on the map before the provider search, so discovery works by distance anywhere in India. Listed areas named by locality use their curated center first; a bare place name gets the user's saved city added first (ambiguity: "Amrutdham" alone is also an apartment block near Kalyan). Throttled to ≤1 request/s per instance, cached 24 h, identifying User-Agent, queries cleaned of phone numbers, emails, IDs and house/flat parts and never logged (`src/domain/geo/geocode.ts`, `src/server/geo/geocode.ts`).
+- "Search for your area or city" on the task page and in provider forms (`PlaceSearch`), with OSM attribution; signed-in only, 10 lookups/min per user.
+- Native API `/api/v1/*` and the Android app (`android/`, Kotlin + Compose): voice and typed requests through the existing engine, idempotent retries, bound confirmation tokens, strict spoken yes for medium risk only, website handoff for forms and photos, encrypted session storage, opt-in Porcupine wake word (not configured: needs the founder's Picovoice key and `.ppn`).
+- Android: accounts that haven't finished website setup get a "Finish setting up your account" screen with a button to the website, instead of an error on every request.
+- Live checks in `npm run test:api` for a request in Baner, Pune: placed on the map and a test provider found by distance.
+### Changed
+- Providers can list anywhere: listed areas are optional when a base location is pinned (one of the two is required). The area checkbox is no longer pre-ticked (it used to tick Amrutdham for everyone).
+- A point that came from the written location is cleared when the written location changes, so the next search uses the new place.
+- Wording: "pilot covers Amrutdham" removed from the home page, contact, FAQ, provider join, ops and the voice prompt; when a place can't be found the reply asks for the area and city or a map pin instead of saying the area isn't covered.
+- Privacy page: the OpenStreetMap place lookup is disclosed.
+- ESLint ignores `android/**` (generated Android test reports were being linted).
+### Fixed
+- Voice: an answer on a task that isn't yours (or doesn't exist) no longer starts a new request; "no booking" is answered plainly.
+- Native API auth: network errors from Supabase Auth are retried once and reported as 503, not as an expired session.
+
 ## 2026-11-29: Phase 11 regression verification and fixes
 ### Fixed
 - Self-registration now redirects to the provider dashboard explicitly (it relied on a redirect thrown while refreshing `/providers/join`, which didn't navigate reliably).

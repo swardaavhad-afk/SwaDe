@@ -393,11 +393,11 @@ function Supported() {
             <SectionHeading
               id="supported-title"
               eyebrow="Supported tasks"
-              title="Everyday home services, starting in Amrutdham."
-              lead="SwaDe's pilot covers Amrutdham, Nashik. Local providers are joining, so availability varies by service. If none are listed yet, SwaDe tells you plainly and you can ask it to find one."
+              title="Everyday home services, anywhere in India."
+              lead="Tell SwaDe your area or share your location, and it searches providers near you. Local providers are still joining, so availability varies by place and service. If none are listed near you yet, SwaDe tells you plainly and you can ask it to find one."
             />
             <Badge tone="accent" className="mt-6">
-              <MapPin className="size-3" aria-hidden /> Pilot area: Amrutdham, Nashik
+              <MapPin className="size-3" aria-hidden /> Available across India · providers joining
             </Badge>
           </div>
           <div className="rounded-[var(--radius-card)] bg-surface p-5 ring-1 ring-line sm:p-6">

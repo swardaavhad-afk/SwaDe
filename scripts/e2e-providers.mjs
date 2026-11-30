@@ -149,10 +149,14 @@ try {
     expect(ids.includes("search_providers") && ids.includes("compare_options"), JSON.stringify(ids));
   });
 
-  await step("areas SwaDe doesn't cover are told so honestly", async () => {
-    await createTask(cPage, "Find a plumber in Kothrud tomorrow");
-    await cPage.waitFor(`document.body.innerText.includes("doesn't cover Kothrud yet")`, { label: "not covered", timeout: 30000 });
-    expect((await cPage.text()).includes("Amrutdham, Nashik"), "should name the pilot area");
+  await step("a place outside the listed areas is found on the map and searched by distance, honestly", async () => {
+    // Kothrud is in Pune (OpenStreetMap). No test provider is listed there, so the result must say so.
+    const kTask = await createTask(cPage, "Find a plumber in Kothrud, Pune tomorrow");
+    await cPage.waitFor(`/No Plumbing providers listed with SwaDe within \d+ km/.test(document.body.innerText)`, { label: "honest nearby result", timeout: 60000 });
+    const t = await cPage.text();
+    expect(!/doesn't cover|pilot/i.test(t), "no pilot-area restriction in the reply");
+    const { data } = await admin.from("tasks").select("service_lat, service_lng, location_source").eq("id", kTask).single();
+    expect(data.location_source === "area" && Math.abs(data.service_lat - 18.5) < 0.1 && Math.abs(data.service_lng - 73.8) < 0.1, JSON.stringify(data));
   });
 
   await step("non-staff users can't open the team area", async () => {
@@ -182,6 +186,7 @@ try {
   await step("staff add a consented provider, who starts pending, then list them", async () => {
     await sPage.fill("businessName", staffName);
     await tick(sPage, "categories", "plumbing");
+    await tick(sPage, "areaSlugs", "nashik-amrutdham");
     await sPage.fill("sourceNote", "E2E test: provider agreed in person to be listed (test data)");
     await sPage.click("Add provider for review");
     await sPage.waitFor(`/\\/ops\\/providers\\/[0-9a-f-]{36}/.test(location.pathname)`, { label: "provider page", timeout: 30000 });
@@ -218,12 +223,14 @@ try {
     await aPage.fill("businessName", selfName);
     await aPage.fill("phone", phone().slice(3));
     await tick(aPage, "categories", "plumbing");
+    await tick(aPage, "areaSlugs", "nashik-amrutdham");
     await aPage.click("Register my business");
     await aPage.waitFor(`document.body.innerText.includes('agree to SwaDe listing') && document.body.innerText.includes('must agree')`, {
       label: "consent required",
     });
     await aPage.fill("businessName", selfName);
     await tick(aPage, "categories", "plumbing");
+    await tick(aPage, "areaSlugs", "nashik-amrutdham");
     await aPage.eval(`document.querySelector('form [name=consent]').click()`);
     await aPage.click("Register my business");
     // Registration redirects to the provider dashboard, which shows the pending status.
@@ -278,6 +285,7 @@ try {
     await sPage.fill("businessName", elecName);
     await sPage.fill("phone", phone().slice(3));
     await tick(sPage, "categories", "electrical");
+    await tick(sPage, "areaSlugs", "nashik-amrutdham");
     await sPage.waitFor(`document.body.innerText.includes('Electrical: specialities')`, { label: "electrical specialities shown" });
     await sPage.eval(`[...document.querySelectorAll('input[name=subcategoryIds]')].find(i => i.parentElement.innerText.includes('Wiring')).click()`);
     await sPage.fill("workingHours", "Mon-Sat 9am-7pm");

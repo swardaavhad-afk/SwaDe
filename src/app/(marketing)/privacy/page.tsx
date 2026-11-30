@@ -32,6 +32,10 @@ export default function PrivacyPage() {
         <ul>
           <li>To understand, plan and carry out the tasks you ask for.</li>
           <li>Task details are shared with a provider only when you select or approve that provider.</li>
+          <li>
+            To find providers near a place you name, SwaDe looks up the area and city on OpenStreetMap&apos;s place search
+            (Nominatim). Only the place description is sent, with phone numbers, emails and house or flat numbers removed.
+          </li>
           <li>SwaDe team members see only what they need to help with a task. Their access is logged.</li>
           <li>We won&apos;t sell personal data.</li>
         </ul>

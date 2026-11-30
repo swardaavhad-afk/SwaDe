@@ -1,6 +1,7 @@
 # Epic: SwaDe Voice & Wake Word Assistant
 
-**Status:** Future epic. **Not started, and not to be started** until the trigger below is met.
+**Status (2026-11-29):** **Phase 12 started by founder directive** (D51), overriding the P1–P8 gate below. Built: native Android app (`android/`), push-to-talk, the wake-word framework (Porcupine) and the `/api/v1` native API. **Blocked on founder setup:** Picovoice AccessKey + trained "Hey SwaDe" keyword. **Not yet verified on a physical device.** See `android/README.md` and `docs/PROJECT_STATUS.md`.
+**Original status:** Future epic, not to be started until the trigger below is met.
 **Added:** 2026-11-28, by founder request.
 **Platform:** native Android first. The web/PWA stays the primary product until then. iOS is a separate investigation.
 
@@ -48,7 +49,7 @@ Recommend starting this epic **only when all of these are true**:
 | P4 | At least one real end-to-end task execution workflow (e.g. find & book or quotations via assisted ops) used by real users | Phases 7–10 | ❌ |
 | P5 | Notifications for async updates (in-app + push) | Phase 13 | ❌ |
 | P6 | Security baseline: core items of the security audit done (RLS review, rate limits, CSP, AI injection tests) | Phase 17 (core items) | ❌ |
-| P7 | A stable, authenticated API that a native client can use (token auth, versioned endpoints) | Before native work | ❌ |
+| P7 | A stable, authenticated API that a native client can use (token auth, versioned endpoints) | Before native work | 🟡 built in Phase 12 (`/api/v1`, bearer tokens, idempotency); live test pending the idempotency migration |
 | P8 | Paid AI tier in production (no free-tier processing of real user speech) | Launch | ❌ |
 
 **Rule for development sessions:** when P1–P8 are all met, the development report must say explicitly that *the prerequisites for the SwaDe Voice & Wake Word Assistant have been met*, and propose starting Stage 0.

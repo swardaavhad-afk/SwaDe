@@ -47,6 +47,10 @@ const serverSchema = z.object({
   RAZORPAY_KEY_ID: optionalString,
   RAZORPAY_KEY_SECRET: optionalString,
   RESEND_API_KEY: optionalString,
+  // Place search (OpenStreetMap Nominatim). Default: the public instance (1 req/s policy).
+  NOMINATIM_URL: optionalString.pipe(z.string().url().optional()),
+  // Optional contact address sent with lookups, as Nominatim's policy recommends.
+  NOMINATIM_EMAIL: optionalString.pipe(z.string().email().optional()),
 });
 
 export type PublicEnv = z.infer<typeof publicSchema>;

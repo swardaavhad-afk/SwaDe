@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SwaDe</string>
+    <string name="wake_channel_name">Hey SwaDe listening</string>
+    <string name="wake_channel_desc">Shown while SwaDe listens for "Hey SwaDe" on this device.</string>
+    <string name="heard_channel_name">Hey SwaDe heard</string>
+    <string name="heard_channel_desc">Tap to talk after SwaDe hears its name while the app is in the background.</string>
+    <string name="wake_notification_title">Listening for "Hey SwaDe"</string>
+    <string name="wake_notification_text">On this device only. Nothing is recorded or sent until you talk to SwaDe.</string>
+    <string name="wake_notification_stop">Stop listening</string>
+    <string name="heard_notification_title">Hey SwaDe heard you</string>
+    <string name="heard_notification_text">Tap to talk</string>
+</resources>

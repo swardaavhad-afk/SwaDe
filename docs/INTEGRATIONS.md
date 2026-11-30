@@ -10,8 +10,10 @@ Runtime status is computed in `src/lib/integrations.ts`. Keep this table in sync
 | Email | Resend (free tier) or Supabase SMTP | Not implemented | `RESEND_API_KEY` | 13 |
 | Push | Web Push (VAPID) | Not implemented | VAPID keys | 13 |
 | SMS / WhatsApp | MSG91 / Gupshup / Meta WhatsApp Cloud API: needs DLT registration and template approval in India | Not implemented, abstraction only | — | 13 |
-| Maps / geocoding | To decide (OpenStreetMap Nominatim with usage limits, or Google/Mapbox, paid) | Not implemented | — | 7 |
+| Maps / geocoding | OpenStreetMap Nominatim (free, public instance) | ✅ Place search on the task page and provider forms; written/spoken locations are looked up automatically before a provider search | `NOMINATIM_URL` (optional, default public instance), `NOMINATIM_EMAIL` (optional contact sent with lookups) | 12 |
 | Provider discovery | Self-onboarded providers + operator-entered with recorded source. No scraping | Not implemented | — | 7 / 11 |
+| Wake word (Android) | Picovoice Porcupine, on the device | Implemented in `android/`; **not configured** (needs a founder Picovoice account, an AccessKey and a trained "Hey SwaDe" `.ppn`). The app reports it unavailable until configured | `android/local.properties`: `swade.picovoiceAccessKey`; file `android/app/src/main/assets/hey_swade_android.ppn` (gitignored) | 12 |
+| Speech-to-text / text-to-speech (Android) | Android `SpeechRecognizer` / `TextToSpeech` (on the device, free) | Implemented; depends on the device's speech services | — | 12 |
 
 ## Rules
 - An integration counts as available only once it's implemented **and** configured. The UI never offers a capability whose status isn't `configured`.
@@ -53,7 +55,10 @@ Both routes stay supported.
 ## Maps (Leaflet + OpenStreetMap tiles)
 - **Status: configured** (no key). Leaflet 1.9.4 renders the map in the browser only. Default tiles: `https://tile.openstreetmap.org/{z}/{x}/{y}.png` with the required "© OpenStreetMap contributors" attribution.
 - **Policy:** OSM's tile servers are donated, so heavy use is not allowed (see the OSM Tile Usage Policy). Fine for a low-traffic pilot. Before scaling, set `NEXT_PUBLIC_MAP_TILE_URL` and `NEXT_PUBLIC_MAP_ATTRIBUTION` to a tile provider (free tiers exist) or self-hosted tiles.
-- **No geocoding API** is used. Locations come from the device (with permission), a map pin, or an area's stored center. The Amrutdham center is an OSM Nominatim reference point (ODbL), entered once.
+- **Place search: OpenStreetMap Nominatim** (`src/server/geo/geocode.ts`, D55). Used when a user searches a place, or when a task has a written location ("Baner, Pune") but no point, so discovery works by distance anywhere in India (`countrycodes=in`).
+- Usage policy compliance: one request at a time per server instance with ≥1.1 s between requests, an identifying User-Agent, results cached 24 h (in memory, per instance), no per-keystroke autocomplete. Lookups are rate-limited per user (10/min). When traffic grows, point `NOMINATIM_URL` at a self-hosted or commercial Nominatim-compatible service.
+- Data minimisation: only the place text is sent, after `cleanPlaceQuery()` removes phone numbers, emails, ID numbers and house/flat/building parts. Queries are never logged. Results are rounded to ~100 m like every stored point. Attribution "© OpenStreetMap contributors" is shown with search results and on the map.
+- If the service is unreachable, the user is told plainly and can pin the spot on the map or share their location; searches fall back to listed-area matching.
 - The browser fetches tiles directly from the tile host, which sees the visitor's IP and the viewed map area (like any embedded map). Coordinates are never sent to the tile host as parameters.
 
 ## Provider data sources
@@ -63,3 +68,9 @@ Both routes stay supported.
 
 ## Diagnostics
 - `SWADE_TIMING=1` (server-only, optional): logs each Supabase request's method, path, status and duration. Never logs bodies, headers or query values. Leave unset in production unless investigating latency.
+
+## Android app configuration (Phase 12)
+`android/local.properties` (gitignored, template `android/local.properties.example`) holds public values only:
+- `swade.apiBaseUrl`: the web app (emulator: `http://10.0.2.2:<port>`; release builds need HTTPS).
+- `swade.supabaseUrl` and `swade.supabaseAnonKey`: the same public values as `NEXT_PUBLIC_*`. **The service-role key must never go here.**
+- `swade.picovoiceAccessKey`: optional. Picovoice's model ships the AccessKey inside the app, and usage is counted per device against the account's free-tier limits.

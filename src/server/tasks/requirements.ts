@@ -8,6 +8,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ensurePlan, type PlanOutcome } from "@/server/plans/service";
 import { systemWriter } from "@/server/system/admin-client";
+import { clearStaleAreaPoint } from "@/server/geo/stale";
 import { transitionPath } from "./transitions";
 
 /**
@@ -84,6 +85,7 @@ export async function saveRequirements(params: {
     console.error("[requirements] update failed", error.code);
     return { ok: false, code: "INTERNAL", message: "We couldn't save these details. Please try again." };
   }
+  await clearStaleAreaPoint(userId, taskId, known.success ? known.data.location : null, requirements.location);
 
   if (source === "form") {
     await admin.from("task_events").insert({

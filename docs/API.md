@@ -60,3 +60,44 @@ Reads: customer via `getMyTask` (granted columns), provider via `loadInbox()` (R
 | `updateProfileAction` | Server action (provider owning a business) | `providerProfileSchema` (no business name, phone or consent): contact, email, description, categories + specialities (live catalog), charges, languages, years, hours, base pin, radius, scheduling, areas | Updates own business only; records `profile_updated`; new services/areas while listed → `profile_review_needed` + staff notified |
 | `pauseListingAction` / `resumeListingAction` | Server action (provider) | pause: `confirm=yes` | Pause: listed → unlisted, availability cleared. Resume: only after the provider's own pause |
 | `markProfileReviewedAction` | Server action (`requireStaff`) | `providerId`, `note` 5–500 | Records `profile_reviewed` (clears the review banner) |
+
+## Native API `/api/v1` (Phase 12, Android app)
+JSON route handlers for the native app. They sit **outside** the cookie session proxy (`src/proxy.ts` matcher excludes `api/v1/`).
+
+**Common rules**
+- **Auth:** `Authorization: Bearer <Supabase access token>` (the app signs in with the public anon key). `withApiUser` validates it with `auth.getUser(token)` and runs the handler inside an AsyncLocalStorage identity. In that context `createSupabaseServerClient()` returns an anon-key client carrying the user's token, so **every existing service and query runs unchanged under RLS**. The service-role key is used only by `systemWriter()`, exactly as for the web.
+- **Profile:** a profile is required (`403 FORBIDDEN`), and so is onboarding (`403 NOT_ONBOARDED`).
+- **Errors:** `{ error: { code, message } }`, with codes and statuses `UNAUTHENTICATED` 401, `FORBIDDEN`/`NOT_ONBOARDED` 403, `NOT_FOUND` 404, `VALIDATION` 400, `CONFLICT` 409, `CONFIRMATION_REQUIRED` 428, `RATE_LIMITED` 429 (+ `retry-after`), `UNAVAILABLE` 503, `INTERNAL` 500. Responses are `cache-control: no-store`.
+- **Tracing:** every response carries `x-request-id` (a valid client id is reused). Errors log the request id and message only. **Transcripts and bodies are never logged.**
+- **Rate limits:** per user, sliding window, in memory per server instance.
+  - voice turn: 20/min
+  - task reads: 60/min
+  - approval decisions: 10/min
+  - booking writes: 10/min
+- **Idempotency:** mutating calls require a client `requestId` (8–64 chars `[A-Za-z0-9-]`).
+  - The first call stores its result in `api_idempotency`; a retry with the same id returns it (`replayed: true`) without acting again.
+  - Reusing an id on a different endpoint returns `409`. A retry while the first call is still running returns `409` with `retry-after: 3`.
+  - If the table is missing (migration not applied), the endpoint returns `503`.
+- **Body size:** at most 16 KB.
+
+| Route | Body | Does |
+| --- | --- | --- |
+| `GET /api/v1/me` | – | `{ id, fullName, role }` |
+| `GET /api/v1/tasks` | – | The user's tasks (RLS), newest activity first: `{ tasks: [{ id, title, state, stateLabel, open, updatedAt }] }` |
+| `GET /api/v1/tasks/:id` | – | `{ task, summary, expectingField, pendingAction, handoff, plan, requests, quotes, bookings, issues }`. `summary` is what SwaDe would say; another user's task returns 404 |
+| `POST /api/v1/voice/turn` | `{ text 1–1000, taskId?, expectingField?, locale?, requestId }` | One utterance (a transcript or typed text, never audio), handled by `src/server/voice/service.ts`. Details below. Returns `VoiceReply { reply, command, task, expectingField, pendingAction, handoff, replayed }` |
+| `POST /api/v1/approvals/:id/decide` | `{ decision approve/decline, confirmToken, via tap/voice, acknowledgeHighRisk?, requestId }` | The token must match the approval as shown, otherwise 409 (changed, already decided or replayed). A high-risk approve needs `via=tap` and `acknowledgeHighRisk=true`, otherwise 428. Then `decideApproval` runs (the existing single-use, expiry and audit path) |
+| `POST /api/v1/bookings/:id/cancel` | `{ confirmToken, acknowledge: true, reason?, requestId }` | Customer cancel through the existing lifecycle (`customerCancelBooking`). Ownership via RLS (404); stale token 409 |
+| `POST /api/v1/bookings/:id/proposal` | `{ accept, confirmToken, acknowledge?, requestId }` | Accept (needs `acknowledge`, otherwise 428) or keep the original time, via `respondToProposal` |
+
+**What a voice turn does**
+- **Wake phrase:** stripped from the start of the text.
+- **Answers:** when `expectingField` is set, the text is treated as the answer to that question. It goes through `addUserMessage` (the AI path), or through `saveRequirements` from the form path when the AI is off.
+- **Commands:** routed with `routeUtterance`:
+  - **new request:** `createTask`;
+  - **lists and status:** status, quotes and list read from the read queries;
+  - **cancel and reschedule:** return a `pendingAction` only, never an executed change;
+  - **report a problem:** returns a `handoff` to the website form.
+- **Consequential actions are never executed in a turn.**
+
+**Confirmation tokens** (`src/server/voice/confirm.ts`): `sha256(kind, id, status, summary/expiry or schedule)`. Any change to the approval or booking invalidates the token.

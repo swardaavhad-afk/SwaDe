@@ -36,7 +36,7 @@ export interface ToolContext {
   previous?: Partial<Record<StepKind, Record<string, unknown>>>;
   /** From the database catalog (service_categories). */
   categoryLabel?: string | null;
-  /** Whether SwaDe is listing providers for this category in the pilot. */
+  /** Whether SwaDe is listing providers for this category. */
   categoryActive?: boolean;
   /** "Label: value" lines for the task's category-specific details. */
   detailLines?: string[];
@@ -87,7 +87,7 @@ function searchNearby(ctx: ToolContext, label: string): Record<string, unknown> 
   let gap: "none" | "not_offered" | "none_nearby" = "none";
   if (matches.length === 0 && ctx.categoryActive === false) {
     gap = "not_offered";
-    note = `SwaDe isn't listing providers for ${label} in the pilot yet. You can ask SwaDe to look into it.`;
+    note = `SwaDe isn't listing providers for ${label} yet. You can ask SwaDe to look into it.`;
   } else if (matches.length === 0) {
     gap = "none_nearby";
     note =
@@ -107,7 +107,6 @@ function searchNearby(ctx: ToolContext, label: string): Record<string, unknown> 
     matches,
   };
 }
-const pilotAreas = (areas: AreaRef[]) => areas.map((a) => `${a.locality}, ${a.city}`).join("; ") || "no areas yet";
 
 /** Search SwaDe's own provider directory (listed providers only). Never invents results. */
 function searchProviders(ctx: ToolContext): Record<string, unknown> {
@@ -121,18 +120,19 @@ function searchProviders(ctx: ToolContext): Record<string, unknown> {
   const matches = rankProviders(location, ctx.directory ?? []);
   const coverage = coverageFor(location, areas);
   let note: string;
-  let gap: "none" | "not_offered" | "no_providers" | "area_not_covered" = "none";
+  let gap: "none" | "not_offered" | "no_providers" | "location_unplaced" = "none";
   if (matches.length === 0 && ctx.categoryActive === false) {
     gap = "not_offered";
-    note = `SwaDe isn't listing providers for ${label} in the pilot yet. You can ask SwaDe to look into it.`;
+    note = `SwaDe isn't listing providers for ${label} yet. You can ask SwaDe to look into it.`;
   } else if (matches.length > 0) {
     note = `Found ${matches.length} provider${matches.length === 1 ? "" : "s"} listed with SwaDe for ${label} that serve${matches.length === 1 ? "s" : ""} your area.`;
   } else if (coverage) {
     gap = "no_providers";
     note = `No providers are listed with SwaDe for ${label} in ${location} yet. The directory is just starting. You can ask SwaDe to find providers, or search again later.`;
   } else {
-    gap = "area_not_covered";
-    note = `SwaDe doesn't cover ${location || "your area"} yet. The pilot covers ${pilotAreas(areas)}.`;
+    // Reached only when the place couldn't be found on the map (or the map lookup was unavailable).
+    gap = "location_unplaced";
+    note = `SwaDe couldn't find ${location ? `"${location}"` : "your location"} on the map. Add the area and city, pin it on the map, or share your location so SwaDe can search nearby.`;
   }
   return {
     searched: { category: ctx.category, location },

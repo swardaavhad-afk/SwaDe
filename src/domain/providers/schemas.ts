@@ -109,17 +109,31 @@ export const providerInputSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === "yes"),
-  areaSlugs: z.array(z.string().regex(/^[a-z0-9-]{2,60}$/)).min(1, "Choose at least one area."),
+  // Optional when a base location is pinned (distance matching works anywhere); see withBase.
+  areaSlugs: z.array(z.string().regex(/^[a-z0-9-]{2,60}$/)).max(50).default([]),
   consent: z.literal("yes", {
     message: "The provider must agree to be listed and contacted by SwaDe.",
   }),
 });
 
-/** Both coordinates or neither, within range; rounded to 5 decimals. */
-export function withBase<T extends { baseLat?: string; baseLng?: string }>(v: T, ctx: z.RefinementCtx) {
+/**
+ * Both coordinates or neither, within range; rounded to 5 decimals. A provider
+ * needs a base location (found by distance, anywhere) or at least one listed area.
+ */
+export function withBase<T extends { baseLat?: string; baseLng?: string; areaSlugs: string[] }>(v: T, ctx: z.RefinementCtx) {
   const lat = v.baseLat?.trim() ?? "";
   const lng = v.baseLng?.trim() ?? "";
-  if (!lat && !lng) return { ...v, base: null };
+  if (!lat && !lng) {
+    if (v.areaSlugs.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["baseLat"],
+        message: "Pin the base location on the map (or choose an area served) so customers nearby can find this business.",
+      });
+      return z.NEVER;
+    }
+    return { ...v, base: null };
+  }
   const a = Number(lat);
   const b = Number(lng);
   if (!lat || !lng || !Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a) > 90 || Math.abs(b) > 180) {

@@ -20,9 +20,10 @@ export default function JoinPage() {
       <p className="text-sm font-medium text-accent">For service providers</p>
       <h1 className="mt-2 font-display text-4xl text-ink">List your business on SwaDe.</h1>
       <p className="mt-2 text-ink-muted">
-        SwaDe&apos;s pilot is starting in Amrutdham, Nashik, for everyday home services: plumbing, electrical, AC, appliances, carpentry,
-        painting, cleaning, pest control, RO, CCTV, moving and gardening. Listing is free during the pilot. Customers see your business
-        name, services and areas, never your phone number.
+        SwaDe works anywhere in India for everyday home services: plumbing, electrical, AC, appliances, carpentry, painting, cleaning,
+        pest control, RO, CCTV, moving and gardening. Pin where you work from and how far you travel, and customers nearby can find you.
+        Listing is free during the early phase. Customers see your business name, services and approximate distance, never your phone
+        number.
       </p>
       <div className="mt-6">
         <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-surface-muted" />}>

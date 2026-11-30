@@ -123,7 +123,7 @@ describe("provider input", () => {
     expect(r.email).toBeNull();
   });
 
-  it("requires consent, a valid phone, a known service and an area", () => {
+  it("requires consent, a valid phone and a known service", () => {
     // Malformed ids fail here; well-formed but unknown ids are rejected by the server against the DB catalog.
     const r = providerInputSchema.safeParse({
       ...valid,
@@ -140,10 +140,20 @@ describe("provider input", () => {
           "The provider must agree to be listed and contacted by SwaDe.",
           "Enter a 10-digit Indian mobile number.",
           "Unknown service.",
-          "Choose at least one area.",
         ]),
       );
     }
+  });
+
+  it("needs a base location or a listed area, so customers can find the provider", () => {
+    const none = selfProviderSchema.safeParse({ ...valid, areaSlugs: [], baseLat: "", baseLng: "" });
+    expect(none.success).toBe(false);
+    if (!none.success) expect(none.error.issues[0]?.path).toEqual(["baseLat"]);
+    // Anywhere in India with a pinned base location and no listed area.
+    const pinned = selfProviderSchema.safeParse({ ...valid, areaSlugs: [], baseLat: "18.5590", baseLng: "73.7868" });
+    expect(pinned.success).toBe(true);
+    if (pinned.success) expect(pinned.data.base).toEqual({ lat: 18.559, lng: 73.7868 });
+    expect(selfProviderSchema.safeParse({ ...valid, baseLat: "", baseLng: "" }).success).toBe(true);
   });
 
   it("staff entries must record the source and how consent was given", () => {
