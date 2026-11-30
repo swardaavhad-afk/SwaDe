@@ -124,7 +124,7 @@ try {
     await cPage.waitFor(`document.body.innerText.includes(${JSON.stringify(fixtureName)})`, { label: "listed provider in results", timeout: 30000 });
     const t = await cPage.text();
     expect(t.includes("Plan ready"), "task should be planned");
-    expect(/Found \d+ providers? listed with SwaDe for Plumbing/.test(t), "search note");
+    expect(/Found \d+ Plumbing providers? within \d+ km/.test(t), "search note (by distance from the area center)");
     expect(t.includes("Serves Amrutdham"), "locality match label");
   });
 
@@ -152,7 +152,7 @@ try {
   await step("a place outside the listed areas is found on the map and searched by distance, honestly", async () => {
     // Kothrud is in Pune (OpenStreetMap). No test provider is listed there, so the result must say so.
     const kTask = await createTask(cPage, "Find a plumber in Kothrud, Pune tomorrow");
-    await cPage.waitFor(`/No Plumbing providers listed with SwaDe within \d+ km/.test(document.body.innerText)`, { label: "honest nearby result", timeout: 60000 });
+    await cPage.waitFor(`document.body.innerText.includes("No Plumbing providers listed with SwaDe within")`, { label: "honest nearby result", timeout: 60000 });
     const t = await cPage.text();
     expect(!/doesn't cover|pilot/i.test(t), "no pilot-area restriction in the reply");
     const { data } = await admin.from("tasks").select("service_lat, service_lng, location_source").eq("id", kTask).single();
@@ -264,7 +264,7 @@ try {
       console.log("      note: listed electricians exist; skipping the empty-directory assertions");
       return;
     }
-    expect(t.includes("No providers are listed with SwaDe for Electrical"), "honest empty message");
+    expect(/No Electrical providers listed with SwaDe within \d+ km/.test(t), "honest empty message");
     await cPage.click("Ask SwaDe to find providers");
     await cPage.waitFor(`document.body.innerText.includes("You've asked SwaDe to find providers")`, { label: "request recorded", timeout: 30000 });
     expect((await cPage.text()).includes("Nothing has been shared with anyone"), "honest note in the conversation");
@@ -374,8 +374,9 @@ try {
     await cPage.send("Emulation.setGeolocationOverride", { latitude: 20.024012, longitude: 73.820688, accuracy: 30 });
     nearTask = await createTask(cPage, "Find a plumber to fix a leaking pipe in Amrutdham tomorrow");
     await cPage.waitFor(`document.body.innerText.includes("Plan ready")`, { label: "planned", timeout: 30000 });
-    await cPage.click("Use my current location");
-    await cPage.waitFor(`document.querySelector('[data-testid=location-set]')`, { label: "location saved", timeout: 30000 });
+    // The written place already gave the task an approximate point; the device location replaces it.
+    await cPage.click("Use my current location again");
+    await cPage.waitFor(`document.querySelector('[data-testid=location-set]')?.innerText.includes('Your device location')`, { label: "location saved", timeout: 30000 });
     await cPage.waitFor(`document.body.innerText.includes(${JSON.stringify(nearName)}) && document.body.innerText.includes("km away")`, {
       label: "nearby result",
       timeout: 30000,
@@ -462,7 +463,7 @@ try {
       `(() => { const s = document.querySelector('#loc-area'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'nashik-amrutdham'); })()`,
     );
     await cPage.click("Use area");
-    await cPage.waitFor(`document.body.innerText.includes("The center of the area you chose")`, { label: "area fallback", timeout: 30000 });
+    await cPage.waitFor(`document.body.innerText.includes("The center of the area or place you chose")`, { label: "area fallback", timeout: 30000 });
     const { data } = await admin.from("tasks").select("location_source").eq("id", nearTask).single();
     expect(data.location_source === "area", JSON.stringify(data));
   });

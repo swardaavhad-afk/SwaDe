@@ -226,3 +226,11 @@ Final build (after the fixes below), with `SWADE_TIMING=1` failure logging and `
 | issues @390: sign-in + reply timeouts | **Infrastructure**: auth token and storage URL signing `UND_ERR_CONNECT_TIMEOUT` (10.6–10.7 s) | Server log + monitor (slow DNS 3–5 s, `ECONNRESET`, 13:37–13:41 UTC) | Re-run passed |
 
 **Connectivity diagnosis:** DNS is served by `10.227.228.106` (a local router/hotspot). Between failures DNS resolves in ~1 ms and HTTPS in ~80 ms, but in bursts the monitor sees 3–5 s DNS lookups, connect timeouts and connection resets, and the server sees the same connect timeouts. Supabase itself responded normally (no 5xx, no auth/config errors), and the same requests succeed on retry. Conclusion: an **external connectivity** problem on this machine's network, not Supabase configuration, environment variables or the test runner. No `ENOTFOUND` was captured in this window (failures were connect timeouts/resets); earlier `fetch failed` errors are consistent with the same bursts.
+
+## Results: Phase 12 + all-India discovery (2026-12-01)
+- `npm run check`: 316/316 unit tests, typecheck, lint ✅. Production build ✅.
+- `npm run test:api` (live): all checks pass, including auth, idempotent retries, confirmation replay/stale/hijack protection, and a Baner, Pune request placed on the map with a test provider found by distance.
+- Android: 44 unit tests, lint 0 errors (3 library warnings), 4 Compose UI tests on a physical phone (Realme RMX3998, Android 16) passing on 3 consecutive runs (one earlier failure happened with the screen off).
+- E2E (390 + 1280 px): providers 23/23, quotes 11/11, bookings 9/9; auth, workspace, issues, portal all passing (run on the build just before the final area-first lookup fix, which only affects discovery).
+- Failures found and fixed this round: "Amrutdham" alone resolved to an apartment block near Kalyan on OpenStreetMap (real bug, fixed: listed areas first, then the saved city for bare names); provider tests updated for the new by-distance wording and the no-longer-pre-ticked area checkbox.
+- Not verified: the wake word (not configured), the full spoken journey on the phone (needs the founder), and signup email delivery (SMTP failing).

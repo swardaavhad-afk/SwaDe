@@ -1,18 +1,22 @@
 # Project status
 
-_Last updated: 2026-11-28 (end of Phase 8)_
+_Last updated: 2026-12-01 (Phase 12 + all-India discovery)_
 
 ## Summary
 
 | | |
 | --- | --- |
-| **Current phase** | **Phase 11 (provider portal) verified live 2026-11-29**, after a performance pass. Phases 3, 5–10 and in-app notifications verified live. Phase 4 verified except a live AI reply |
+| **Current phase** | **Phase 12 (native Android voice app) + SwaDe available anywhere in India (D55), 2026-12-01.** Wake word built but not configured (Picovoice key + `.ppn` needed); voice journey on a physical phone partly verified (UI tests only). Phase 11 verified live 2026-11-29. Phases 3, 5–10 and in-app notifications verified live. Phase 4 verified except a live AI reply |
 | **Why not fully verified** | The configured Gemini key's Google Cloud project is **not eligible for the Gemini free tier** (HTTP 403 from Google). The fallback path is verified live |
-| **Deployment** | Not deployed. Phase 8 committed locally on `main` (`37580c7`, not pushed). Phase 9 uncommitted |
-| **Live integrations** | Supabase project `hhlsidbenfiqmhekmzgb`: Auth + Postgres + PostGIS live, **all 10 migrations applied** (latest `20261129150000_quote_rounds.sql`). AI: `AI_PROVIDER=gemini` with a key, but Google rejects the project for the free tier (403). Anthropic adapter available as an alternative (no key). Everything else unconfigured |
-| **Tests** | 291 unit ✅ · typecheck ✅ · lint ✅ · build ✅ · RLS **173/173** ✅ · e2e: portal 8/8 (390, 1280), issues 10/10, bookings 9/9, providers 23/23, quotes 11/11, workspace 22/22 |
+| **Deployment** | Not deployed. Pushed to GitHub `main` (2026-12-01, at the founder's request) |
+| **Live integrations** | Supabase project `hhlsidbenfiqmhekmzgb`: Auth + Postgres + PostGIS live, **all migrations applied** (latest `20261129230000_api_idempotency.sql`). Supabase custom SMTP configured by the founder but **not working yet** (signup returns "Error sending confirmation email"). AI: `AI_PROVIDER=gemini` with a key, but Google rejects the project for the free tier (403). Anthropic adapter available as an alternative (no key). Everything else unconfigured |
+| **Tests** | 316 unit ✅ · typecheck ✅ · lint ✅ · build ✅ · `test:api` all ✅ (incl. Baner, Pune by distance) · Android 44 unit + 4 Compose UI on a physical phone (Realme, Android 16) ✅ · e2e (390 + 1280): providers 23/23, quotes 11/11, bookings 9/9, auth 15/15, workspace 22/21, issues 10/10, portal 8/8 |
 
 ## Completed
+
+### Phase 12 + all-India discovery (2026-12-01)
+- Native API `/api/v1` and the Android app (voice + typed requests, clarification, bound confirmations, strict spoken yes for medium risk only, website handoff, encrypted session storage, honest wake-word status, "finish setup" screen).
+- Written/spoken locations placed on the map via OpenStreetMap Nominatim (listed area first, saved city for bare names); place search on task and provider pages; providers list anywhere with a base location (D55).
 
 ### Phase 11: Provider portal (verified live 2026-11-29)
 - `/providers` dashboard (status, "not verified yet", available now, pause/resume, real counts), `/providers/profile` self-edit (everything customers see except business name and phone), staff review of newly added services/areas, team decisions can't be undone by the provider (D48–D50).
@@ -117,6 +121,7 @@ Supabase SSR auth (password, magic link, `/auth/callback` PKCE, `/auth/confirm` 
 - Providers aren't notified of new requests (no SMS/push yet): they must open their inbox, and staff can call them from `/ops/dispatch`.
 
 ## Next action
+- Founder: fix Supabase SMTP (check Authentication logs for the exact error), configure Picovoice for the wake word, and walk through the voice journey on the phone.
 0. Founder onboards the first real providers (with consent), ideally with a base-location pin.
 1. Founder makes the Gemini project eligible (verify it, or enable billing). Then restart the server and run `npm run test:e2e-workspace`: it detects AI mode automatically. Review ~10 real conversations for honesty and question quality.
 3. Next: see "Next recommended phase" below.

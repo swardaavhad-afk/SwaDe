@@ -208,11 +208,19 @@ Full plan: [docs/epics/VOICE_ASSISTANT.md](epics/VOICE_ASSISTANT.md). **Do not s
 
 | # | Item | Pri | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| V.P | Prerequisites P1–P8 (AI live, task engine, execution + approvals, one real E2E workflow, notifications, security baseline, native-ready API, paid AI tier) | — | Phases 4–13, 17 | Not met (P2, P3 met 2026-11-28) |
+| V.P | Prerequisites P1–P8 | — | Phases 4–13, 17 | Gate lifted by the founder (D51); Phase 12 built 2026-12-01 |
 | V.0 | Technical evaluation: wake-word approaches, STT/TTS for Indian English/Hindi/Hinglish, battery, licences, Play policy, legal. No library chosen before this | P1 (when triggered) | V.P | Not started |
 | V.1 | Push-to-talk in the existing app → same `createTask` / `addUserMessage` path | — | V.0 | Not started |
 | V.2 | Spoken replies + barge-in (foreground) | — | V.1 | Not started |
-| V.3 | Native Android shell on the stable API | — | V.0, P7 | Not started |
+| V.3 | Native Android app on the stable API | — | V.0, P7 | ✅ Built (Phase 12); wake word needs founder Picovoice config; physical-phone voice journey pending |
 | V.4 | Opt-in on-device "Hey SwaDe" wake word, OS-compliant foreground service, visible listening state | — | V.3 | Not started |
 | V.5 | Voice approvals: low/medium risk only, high risk needs biometric/PIN, enforced on the server | — | V.4, Phase 6 | Not started |
 | V.6 | iOS investigation (Siri / App Intents / Shortcuts, push-to-talk) | — | V.0 | Not started |
+## Phase 12 follow-ups (2026-12-01)
+| # | Item | Pri | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| 12.1 | Founder: Picovoice AccessKey + trained "Hey SwaDe" `.ppn`, then verify the wake word on a physical phone | P1 | founder | Todo |
+| 12.2 | Founder: fix Supabase custom SMTP (signup emails fail) | P0 | founder | Todo |
+| 12.3 | Shared store for API rate limits, idempotency-adjacent counters and the place-search throttle/cache (per instance today) | P2 | scaling | Todo |
+| 12.4 | Self-hosted or paid Nominatim before high traffic (public instance: 1 req/s) | P2 | traffic | Todo |
+| 12.5 | Hindi and Marathi speech (architecture ready; marked unsupported in the app) | P2 | — | Todo |
