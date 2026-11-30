@@ -10,7 +10,7 @@ _Last updated: 2026-12-01 (Phase 12 + all-India discovery)_
 | **Why not fully verified** | The configured Gemini key's Google Cloud project is **not eligible for the Gemini free tier** (HTTP 403 from Google). The fallback path is verified live |
 | **Deployment** | Not deployed. Pushed to GitHub `main` (2026-12-01, at the founder's request) |
 | **Live integrations** | Supabase project `hhlsidbenfiqmhekmzgb`: Auth + Postgres + PostGIS live, **all migrations applied** (latest `20261129230000_api_idempotency.sql`). Supabase custom SMTP configured by the founder but **not working yet** (signup returns "Error sending confirmation email"). AI: `AI_PROVIDER=gemini` with a key, but Google rejects the project for the free tier (403). Anthropic adapter available as an alternative (no key). Everything else unconfigured |
-| **Tests** | 316 unit ✅ · typecheck ✅ · lint ✅ · build ✅ · `test:api` all ✅ (incl. Baner, Pune by distance) · Android 44 unit + 4 Compose UI on a physical phone (Realme, Android 16) ✅ · e2e (390 + 1280): providers 23/23, quotes 11/11, bookings 9/9, auth 15/15, workspace 22/21, issues 10/10, portal 8/8 |
+| **Tests** | 316 unit ✅ · typecheck ✅ · lint ✅ · build ✅ · `test:api` all ✅ (incl. Baner, Pune by distance) · Android 44 unit + 4 Compose UI on a physical phone (Realme, Android 16) ✅ · e2e (390 + 1280): providers 23/23, quotes 11/11, bookings 9/9, auth 15/15, workspace 22/22 (390) and 21/21 (1280), issues 10/10, portal 8/8 |
 
 ## Completed
 
