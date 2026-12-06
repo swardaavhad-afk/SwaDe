@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeIndianMobile, onboardingSchema, safeNextPath, signUpSchema } from "./schemas";
+import { normalizeIndianMobile, onboardingSchema, phoneCodeSchema, phoneSignInSchema, safeNextPath, signUpSchema } from "./schemas";
 
 describe("normalizeIndianMobile", () => {
   it.each([
@@ -63,5 +63,18 @@ describe("onboardingSchema", () => {
     const r = onboardingSchema.parse({ fullName: "Asha", city: "  ", locationLabel: "" });
     expect(r.city).toBeNull();
     expect(r.locationLabel).toBeNull();
+  });
+});
+
+describe("phone sign-in", () => {
+  it("normalises an Indian mobile number", () => {
+    expect(phoneSignInSchema.parse({ phone: "98765 43210" }).phone).toBe("+919876543210");
+    expect(phoneSignInSchema.safeParse({ phone: "12345" }).success).toBe(false);
+    expect(phoneSignInSchema.safeParse({ phone: "+1 415 555 0100" }).success).toBe(false);
+  });
+  it("accepts only a 6-digit code for a normalised number", () => {
+    expect(phoneCodeSchema.safeParse({ phone: "+919876543210", code: "123456" }).success).toBe(true);
+    expect(phoneCodeSchema.safeParse({ phone: "+919876543210", code: "12345" }).success).toBe(false);
+    expect(phoneCodeSchema.safeParse({ phone: "9876543210", code: "123456" }).success).toBe(false);
   });
 });

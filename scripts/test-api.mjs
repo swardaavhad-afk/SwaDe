@@ -41,13 +41,13 @@ const check = (name, ok, detail = "") => {
 const rid = () => randomUUID();
 
 const providerIds = [];
-async function makeUser(name) {
+async function makeUser(name, { onboarded = true } = {}) {
   const email = `e2e-api-${randomUUID().slice(0, 8)}@example.com`;
   const password = `E2e-${randomUUID()}`;
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: name } });
   if (error) throw new Error(error.message);
   users.push(data.user.id);
-  await admin.from("profiles").update({ onboarded_at: new Date().toISOString() }).eq("id", data.user.id);
+  if (onboarded) await admin.from("profiles").update({ onboarded_at: new Date().toISOString() }).eq("id", data.user.id);
   // Sign in exactly like the app: anon key + password grant.
   const client = createClient(url, anon, { auth: { persistSession: false } });
   const { data: s, error: sErr } = await client.auth.signInWithPassword({ email, password });
@@ -154,6 +154,74 @@ try {
   check("another user can't answer on someone else's task (and no task is created for them)", hijack.status === 200 && acMsgsAfter?.length === acMsgs?.length && bTasks === 0, `b tasks=${bTasks}: ${hijack.json?.reply}`);
   const listB = await api("/api/v1/tasks", { token: b.token });
   check("task lists contain only the user's own tasks", listB.status === 200 && !listB.json.tasks.some((t) => t.id === taskId || t.id === acId), JSON.stringify(listB.json)?.slice(0, 200));
+
+  // SwaDe Partner: register a business, availability, listing, and authorisation (same services as the website portal).
+  const pro = await makeUser("Partner Test");
+  const proMe0 = await api("/api/v1/partner/me", { token: pro.token });
+  check("partner: an account without a business says so", proMe0.status === 200 && proMe0.json?.registered === false, JSON.stringify(proMe0.json));
+  const regBase = { businessName: `API Partner ${Date.now()} (test data)`, phone: `9${String(Date.now()).slice(-9)}`, categories: ["plumbing"], baseLat: "18.5605", baseLng: "73.7875", serviceRadiusKm: "8" };
+  const noConsent = await api("/api/v1/partner/register", { token: pro.token, method: "POST", body: regBase });
+  check("partner: registration needs the professional's consent", noConsent.status === 400, String(noConsent.status));
+  const reg = await api("/api/v1/partner/register", { token: pro.token, method: "POST", body: { ...regBase, consent: true } });
+  if (reg.json?.id) providerIds.push(reg.json.id);
+  check("partner: registration creates a pending (reviewed) business", reg.status === 201 && reg.json?.listingStatus === "pending", JSON.stringify(reg.json));
+  const reg2 = await api("/api/v1/partner/register", { token: pro.token, method: "POST", body: { ...regBase, consent: true } });
+  check("partner: one business per account", reg2.status === 409, String(reg2.status));
+  const availPending = await api("/api/v1/partner/availability", { token: pro.token, method: "POST", body: { hours: 2 } });
+  check("partner: a pending business can't go 'available now'", availPending.status === 409, String(availPending.status));
+  if (reg.json?.id) await admin.from("providers").update({ listing_status: "listed", listed_at: new Date().toISOString() }).eq("id", reg.json.id);
+  const avail = await api("/api/v1/partner/availability", { token: pro.token, method: "POST", body: { hours: 2 } });
+  const proMe = await api("/api/v1/partner/me", { token: pro.token });
+  check("partner: once listed, 'available for 2 hours' is saved and shown", avail.status === 200 && Boolean(proMe.json?.business?.availableUntil), JSON.stringify(proMe.json?.business));
+  const badHours = await api("/api/v1/partner/availability", { token: pro.token, method: "POST", body: { hours: 3 } });
+  check("partner: only the allowed availability windows are accepted", badHours.status === 409 || badHours.status === 400, String(badHours.status));
+  const pause = await api("/api/v1/partner/listing", { token: pro.token, method: "POST", body: { op: "pause" } });
+  const resume = await api("/api/v1/partner/listing", { token: pro.token, method: "POST", body: { op: "resume" } });
+  check("partner: pause and resume the listing", pause.status === 200 && resume.status === 200, `${pause.status} ${resume.status} ${resume.json?.error?.message ?? ""}`);
+  const jobs = await api("/api/v1/partner/jobs", { token: pro.token });
+  check("partner: jobs lists requests and bookings for the business", jobs.status === 200 && Array.isArray(jobs.json?.requests) && Array.isArray(jobs.json?.bookings), JSON.stringify(jobs.json)?.slice(0, 120));
+  const fakeId = "00000000-0000-4000-8000-000000000000";
+  const otherBooking = await api(`/api/v1/partner/bookings/${fakeId}`, { token: pro.token, method: "POST", body: { op: "start" } });
+  const otherRequest = await api(`/api/v1/partner/requests/${fakeId}`, { token: pro.token, method: "POST", body: { op: "decline" } });
+  check("partner: can't act on bookings or requests of other businesses", otherBooking.status === 404 && otherRequest.status === 404, `${otherBooking.status} ${otherRequest.status}`);
+  const customerAsPartner = await api("/api/v1/partner/availability", { token: a.token, method: "POST", body: { hours: 1 } });
+  check("partner: a customer without a business can't use partner actions", customerAsPartner.status === 404, String(customerAsPartner.status));
+
+  // Account setup in the app: a new account can read /me and finish setup, but nothing else until then.
+  const fresh = await makeUser("Fresh Test", { onboarded: false });
+  const freshMe = await api("/api/v1/me", { token: fresh.token });
+  check("/me works before setup and says so", freshMe.status === 200 && freshMe.json?.onboarded === false, JSON.stringify(freshMe.json));
+  const freshTasks = await api("/api/v1/tasks", { token: fresh.token });
+  check("other calls are refused until setup is finished", freshTasks.status === 403 && freshTasks.json?.error?.code === "NOT_ONBOARDED", String(freshTasks.status));
+  const noTerms = await api("/api/v1/onboarding", { token: fresh.token, method: "POST", body: { fullName: "Fresh Test", city: "Pune" } });
+  check("setup needs the terms accepted", noTerms.status === 400 && noTerms.json?.error?.code === "VALIDATION", String(noTerms.status));
+  const badPhone = await api("/api/v1/onboarding", { token: fresh.token, method: "POST", body: { fullName: "Fresh Test", city: "Pune", phone: "123", acceptTerms: true } });
+  check("setup validates the phone like the website", badPhone.status === 400, String(badPhone.status));
+  const setup = await api("/api/v1/onboarding", { token: fresh.token, method: "POST", body: { fullName: "Fresh Test", city: "Pune", phone: "98765 43210", acceptTerms: true } });
+  const { data: freshProfile } = await admin.from("profiles").select("full_name, phone, onboarded_at").eq("id", fresh.id).single();
+  const { data: freshPrefs } = await admin.from("user_preferences").select("city").eq("user_id", fresh.id).single();
+  check(
+    "setup from the app saves the profile and city",
+    setup.status === 200 && Boolean(freshProfile?.onboarded_at) && freshProfile?.phone === "+919876543210" && freshPrefs?.city === "Pune",
+    JSON.stringify({ status: setup.status, freshProfile, freshPrefs }),
+  );
+  const freshMe2 = await api("/api/v1/me", { token: fresh.token });
+  check("/me reports no verified phone for an email account (a typed number isn't 'verified')", freshMe2.status === 200 && freshMe2.json?.phone === null, JSON.stringify(freshMe2.json));
+  const noVerified = await api("/api/v1/account/phone", { token: fresh.token, method: "POST", body: {} });
+  check("the profile number can only be set from a number Supabase verified", noVerified.status === 409, String(noVerified.status));
+  const badContact = await api("/api/v1/account/phone", { token: fresh.token, method: "POST", body: { phone: "123" } });
+  check("a contact number is validated like the website", badContact.status === 400, String(badContact.status));
+  const contact = await api("/api/v1/account/phone", { token: fresh.token, method: "POST", body: { phone: "91234 56789" } });
+  const meContact = await api("/api/v1/me", { token: fresh.token });
+  check(
+    "a typed contact number is saved but never reported as verified",
+    contact.status === 200 && contact.json?.verified === false && meContact.json?.contactPhone === "+919123456789" && meContact.json?.phone === null,
+    JSON.stringify({ contact: contact.json, me: meContact.json }),
+  );
+  const afterTasks = await api("/api/v1/tasks", { token: fresh.token });
+  check("after setup the app works normally", afterTasks.status === 200, String(afterTasks.status));
+  const catalog = await api("/api/v1/catalog", { token: a.token });
+  check("the service catalog lists active services only", catalog.status === 200 && catalog.json?.services?.some((x) => x.id === "plumbing") && !catalog.json.services.some((x) => x.id === "tutoring"), JSON.stringify(catalog.json)?.slice(0, 200));
 
   // Anywhere in India: a spoken place outside the seeded areas is found on OpenStreetMap and
   // providers are searched by distance (a listed test provider based in Baner, Pune).

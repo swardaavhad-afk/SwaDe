@@ -1,18 +1,8 @@
 package app.swade.android.net
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** Wire models for the SwaDe native API (/api/v1). Unknown fields are ignored. */
-val ApiJson = Json {
-    ignoreUnknownKeys = true
-    explicitNulls = false
-    encodeDefaults = true
-}
-
-@Serializable
-data class Me(val id: String, val fullName: String? = null, val role: String)
-
 @Serializable
 data class TaskCard(val id: String, val title: String, val state: String, val stateLabel: String)
 
@@ -116,9 +106,3 @@ data class ProposalBody(val accept: Boolean, val confirmToken: String, val ackno
 
 @Serializable
 data class ActionResult(val ok: Boolean = true, val decision: String? = null, val accepted: Boolean? = null, val replayed: Boolean = false)
-
-@Serializable
-data class ApiErrorBody(val error: ApiErrorDetail)
-
-@Serializable
-data class ApiErrorDetail(val code: String, val message: String)

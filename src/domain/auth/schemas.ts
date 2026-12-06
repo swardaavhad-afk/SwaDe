@@ -43,6 +43,29 @@ export function normalizeIndianMobile(input: string): string | null {
   return `+91${digits}`;
 }
 
+/** Mobile sign-in: an Indian number, normalised to E.164 (Supabase Phone Auth). */
+export const phoneSignInSchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .transform((v, ctx) => {
+      const n = normalizeIndianMobile(v);
+      if (!n) {
+        ctx.addIssue({ code: "custom", message: "Enter a valid 10-digit Indian mobile number." });
+        return z.NEVER;
+      }
+      return n;
+    }),
+});
+
+export const phoneCodeSchema = z.object({
+  phone: z.string().regex(/^\+91[6-9]\d{9}$/, "Start again with your mobile number."),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Enter the 6-digit code from the SMS."),
+});
+
 const optionalText = (max: number) =>
   z
     .string()

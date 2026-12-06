@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "SwaDe"
-include(":app")
+include(":core", ":app", ":partner")

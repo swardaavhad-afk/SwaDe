@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Simple vector icon: teal circle with a speech wave. -->
+<!-- SwaDe mark: blue-to-cyan rounded square with a white "S" swoosh and a spark. Shared with SwaDe Partner. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#0F766E" android:pathData="M54,8a46,46 0,1 1,0 92a46,46 0,1 1,0 -92z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M36,46h6v16h-6zM48,38h6v32h-6zM60,42h6v24h-6zM72,48h6v12h-6z" />
+    <path android:pathData="M30,14h48a16,16 0,0 1,16 16v48a16,16 0,0 1,-16 16h-48a16,16 0,0 1,-16 -16v-48a16,16 0,0 1,16 -16z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="14" android:startY="14" android:endX="94" android:endY="94">
+                <item android:offset="0" android:color="#FF1D4ED8" />
+                <item android:offset="0.55" android:color="#FF2563EB" />
+                <item android:offset="1" android:color="#FF0891B2" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M66,38 C60,31 44,31 41,39 C38,47 49,50 55,52 C63,55 71,59 67,68 C63,77 46,77 40,70" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M74,30a4.5,4.5 0,1 1,-0.1 0z" />
 </vector>

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.swade.android.net.PendingAction
 import app.swade.android.ui.SwadeTheme
@@ -55,7 +56,7 @@ class ConfirmationCardTest {
         var accepted = false
         rule.setContent { SwadeTheme { ConsentScreen(onAccept = { accepted = true }) } }
         rule.onNodeWithText("SwaDe never records or stores audio", substring = true).assertExists()
-        rule.onNodeWithTag("consent-accept").performClick()
+        rule.onNodeWithTag("consent-accept").performScrollTo().performClick()
         assertTrue(accepted)
     }
 }

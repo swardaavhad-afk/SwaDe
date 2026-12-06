@@ -185,4 +185,25 @@ class ApiClientTest {
         assertTrue(ApiFailure.fromResponse(401, null, null) is ApiFailure.Unauthenticated)
         assertFalse((ApiFailure.fromResponse(409, """{"error":{"code":"CONFLICT","message":"changed"}}""", null)).retryable)
     }
+
+    @Test fun `a read retries once when the connection drops`() = runTest {
+        server.enqueue(MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AT_START))
+        server.enqueue(MockResponse().setBody("""{"services":[{"id":"plumbing","label":"Plumbing"}]}"""))
+        val (api, _) = client(fresh)
+        assertEquals("plumbing", api.catalog().services.single().id)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun `a write is never retried automatically`() = runTest {
+        server.enqueue(MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AT_START))
+        server.enqueue(MockResponse().setBody("""{"ok":true}"""))
+        val (api, _) = client(fresh)
+        try {
+            api.onboarding(OnboardingBody(fullName = "Asha", city = "Pune", acceptTerms = true))
+            fail("expected a network failure")
+        } catch (e: ApiFailure.Network) {
+            // The user retries; the server's idempotency keys make that safe.
+        }
+        assertEquals(1, server.requestCount)
+    }
 }

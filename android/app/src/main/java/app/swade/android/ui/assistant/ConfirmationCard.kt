@@ -7,8 +7,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material3.ButtonDefaults
+import app.swade.android.ui.design.Brand
+import app.swade.android.ui.design.GlassCard
+import app.swade.android.ui.design.IconBadge
+import app.swade.android.ui.design.StatusChip
+import app.swade.android.ui.design.Tone
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -64,12 +73,15 @@ fun ConfirmationCard(
     var acknowledged by rememberSaveable(pending.confirmToken) { mutableStateOf(false) }
     val needsAck = ConfirmationPolicy.needsAcknowledgement(pending)
     val high = ConfirmationPolicy.isHighRisk(pending)
-    Card(
-        colors = CardDefaults.cardColors(containerColor = if (high) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer),
-        modifier = Modifier.fillMaxWidth().testTag("confirmation"),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title(pending), style = MaterialTheme.typography.titleMedium)
+    GlassCard(Modifier.fillMaxWidth().testTag("confirmation"), strong = true) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(if (high) Icons.Rounded.Shield else Icons.Rounded.TaskAlt, brush = if (high) Brand.Sunrise else Brand.Signature, size = 40.dp)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(title(pending), style = MaterialTheme.typography.titleLarge)
+                    StatusChip(if (high) "Needs a tap on screen" else "You can say yes or no", if (high) Tone.Warning else Tone.Brand)
+                }
+            }
             Text(pending.summary, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("confirmation-summary"))
             Text(
                 if (ConfirmationPolicy.voiceAllowed(pending)) "Say \"yes\" or \"no\", or use the buttons."
@@ -94,9 +106,13 @@ fun ConfirmationCard(
                 Button(
                     onClick = { onConfirm(acknowledged) },
                     enabled = !busy && ConfirmationPolicy.canConfirm(pending, ConfirmVia.TAP, acknowledged),
-                    modifier = Modifier.testTag("confirm"),
-                ) { Text(confirmLabel(pending)) }
-                OutlinedButton(onClick = onDecline, enabled = !busy, modifier = Modifier.testTag("decline")) { Text(declineLabel(pending)) }
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("confirm"),
+                ) { Text(confirmLabel(pending), style = MaterialTheme.typography.labelLarge) }
+                OutlinedButton(onClick = onDecline, enabled = !busy, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("decline")) {
+                    Text(declineLabel(pending), style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }

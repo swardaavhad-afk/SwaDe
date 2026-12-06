@@ -40,8 +40,8 @@ class PorcupineWakeWordEngine(
     private var manager: PorcupineManager? = null
 
     override fun availability(): WakeAvailability = when {
-        accessKey.isBlank() -> WakeAvailability.Unavailable("The wake word isn't set up in this build (no Picovoice AccessKey). Use the mic button instead.")
-        !hasKeywordFile() -> WakeAvailability.Unavailable("The \"Hey SwaDe\" wake-word model isn't included in this build. Use the mic button instead.")
+        accessKey.isBlank() -> WakeAvailability.Unavailable("Hands-free \"Hey SwaDe\" is coming soon. For now, tap the mic to talk.")
+        !hasKeywordFile() -> WakeAvailability.Unavailable("Hands-free \"Hey SwaDe\" is coming soon. For now, tap the mic to talk.")
         else -> WakeAvailability.Ready
     }
 

@@ -101,3 +101,17 @@ JSON route handlers for the native app. They sit **outside** the cookie session 
 - **Consequential actions are never executed in a turn.**
 
 **Confirmation tokens** (`src/server/voice/confirm.ts`): `sha256(kind, id, status, summary/expiry or schedule)`. Any change to the approval or booking invalidates the token.
+
+
+## SwaDe Partner API (`/api/v1/partner/*`, 2026-12-06)
+Bearer auth like the rest of `/api/v1`. Every endpoint authorises ownership under RLS (the signed-in user owns the business, request or booking) and then calls the **same services as the website's provider portal**: one booking record, one status machine (enforced by the database), one notification path.
+
+| Method | Path | Does |
+| --- | --- | --- |
+| GET | `/partner/me` | `{ registered, business, counts }`: listing and verification status, availability, services, radius; counts to answer, active jobs, next visit |
+| GET | `/partner/jobs` | Quote requests and bookings for the business (customer contact only while a booking is confirmed/in progress) |
+| POST | `/partner/requests/{id}` | `{ op: "quote", priceType, amount, visitCharge, scope, ... }` or `{ op: "decline", reason }` (website validation) |
+| POST | `/partner/bookings/{id}` | `{ op: "confirm", scheduledFor }`, `decline`, `start`, `done` (`finalAmount`), `propose` (`proposedFor`), `cancel` (`confirm: true`). Times are `YYYY-MM-DDTHH:mm` IST |
+| POST | `/partner/availability` | `{ hours: 1 \| 2 \| 4 \| 8 }` or `{ hours: null }` (listed businesses only) |
+| POST | `/partner/listing` | `{ op: "pause" \| "resume" }` |
+| POST | `/partner/register` | Self-registration (consent required; starts `pending`, reviewed by SwaDe); one business per account |

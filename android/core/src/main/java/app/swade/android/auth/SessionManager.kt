@@ -23,6 +23,40 @@ class SessionManager(
         _session.value = s
     }
 
+    /** Starts a new account. Returns true when a verification code was emailed. */
+    suspend fun signUp(email: String, password: String, fullName: String): Boolean =
+        when (val r = auth.signUp(email.trim(), password, fullName.trim())) {
+            SignUpResult.CodeSent -> true
+            is SignUpResult.SignedIn -> { adopt(r.session); false }
+        }
+
+    suspend fun verifySignup(email: String, code: String) = adopt(auth.verifySignup(email.trim(), code.trim()))
+
+    suspend fun resendSignupCode(email: String) = auth.resendSignupCode(email.trim())
+
+    suspend fun sendResetCode(email: String) = auth.sendResetCode(email.trim())
+
+    suspend fun resetPassword(email: String, code: String, newPassword: String) =
+        adopt(auth.resetPassword(email.trim(), code.trim(), newPassword))
+
+    suspend fun methods(): AuthMethods = auth.methods()
+
+    suspend fun sendPhoneCode(phone: String) = auth.sendPhoneCode(phone)
+
+    suspend fun resendPhoneCode(phone: String) = auth.resendPhoneCode(phone)
+
+    suspend fun verifyPhone(phone: String, code: String) = adopt(auth.verifyPhone(phone, code.trim()))
+
+    /** Signed in: text a code to a new number to change it. */
+    suspend fun changePhone(phone: String) = auth.changePhone(accessToken(), phone)
+
+    suspend fun verifyPhoneChange(phone: String, code: String) = adopt(auth.verifyPhoneChange(accessToken(), phone, code.trim()))
+
+    private fun adopt(s: Session) {
+        store.save(s)
+        _session.value = s
+    }
+
     /** A token valid for at least a minute, refreshing if needed. */
     suspend fun accessToken(): String = mutex.withLock {
         val s = _session.value ?: throw ApiFailure.Unauthenticated()

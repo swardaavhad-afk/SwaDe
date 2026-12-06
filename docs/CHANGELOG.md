@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-06 (later): SwaDe Partner + shared Android core
+### Added
+- `android/core` shared module; **SwaDe Partner** app (`app.swade.partner`) with register business, Today (availability 1/2/4/8 h, counts, next visit), Jobs (quote and booking actions, call, navigate), Profile (pause/resume, phone, sign out).
+- `/api/v1/partner/{me,jobs,requests/[id],bookings/[id],availability,listing,register}` reusing the website portal services; 11 live checks in `npm run test:api`.
+- SwaDe logo mark (gradient rounded square, "S" swoosh, spark), wordmark, SwaDe Partner lockup, launcher icons for both apps.
+### Verified
+- Full regression before these changes: RLS 173/173, API all, e2e at 390 and 1280 px all passing (auth 15, workspace 22/21, providers 23, quotes 11, bookings 9, issues 10, portal 8), no test data left.
+
+## 2026-12-06: Premium Android design + in-app accounts + mobile OTP (built; SMS awaiting setup)
+### Added
+- Android design system: clean professional palette (founder feedback replaced the first violet version): blue `#2563EB` actions with a blue → cyan gradient, navy/slate surfaces (light + dark), amber only for warnings, green for success, glass cards on an animated aurora backdrop, gradient buttons, floating glass tab bar, service illustrations drawn in code, hero illustration.
+- Android Home (greeting, ask bar, voice card, illustrated services from the live catalog, open requests, trust points); restyled Assistant (mic orb, chat bubbles, suggestions), Requests (status chips), Profile.
+- In-app accounts: email signup with 6-digit code, password reset by code, in-app setup (name, city, phone, terms) via `POST /api/v1/onboarding`; `GET /api/v1/catalog`; `/me` reports `onboarded` and the verified phone.
+- Mobile number sign-in (Supabase Phone Auth) on Android and the website, change of verified number in Profile, `POST /api/v1/account/phone`. Offered only when Supabase has phone sign-in switched on.
+- `docs/PLATFORM_TRANSFORMATION_PLAN.md`: audit and phased plan for the founder's premium transformation brief.
+### Fixed
+- Android email field drops spaces (an address typed with a space was rejected).
+- Found on a physical phone (Realme, Android 16): system Back on the account screens closed the app (now goes back a step); text inside glass cards was black in dark mode (cards and backdrop now set the content colour); the selected tab hid its label and the tab bar let content show through (tabs now always show icon + label, bar is opaque); Home's first load could fail on a dropped pooled connection (reads now retry once on a fresh connection, writes never auto-retry; Home also retries and loads services and requests independently).
+
 ## 2026-12-01: SwaDe available anywhere in India (D55) + Phase 12 native voice app
 ### Added
 - **Place lookup (OpenStreetMap Nominatim):** a written or spoken location ("Baner, Pune") is placed on the map before the provider search, so discovery works by distance anywhere in India. Listed areas named by locality use their curated center first; a bare place name gets the user's saved city added first (ambiguity: "Amrutdham" alone is also an apartment block near Kalyan). Throttled to ≤1 request/s per instance, cached 24 h, identifying User-Agent, queries cleaned of phone numbers, emails, IDs and house/flat parts and never logged (`src/domain/geo/geocode.ts`, `src/server/geo/geocode.ts`).

@@ -1,22 +1,32 @@
 package app.swade.android.ui.consent
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import app.swade.android.ui.design.AuroraBackground
+import app.swade.android.ui.design.Brand
+import app.swade.android.ui.design.GlassCard
+import app.swade.android.ui.design.GradientButton
+import app.swade.android.ui.design.IconBadge
 
 /** The voice privacy notice, in plain words. Shown before anything voice-related runs. */
 val PRIVACY_POINTS = listOf(
@@ -30,16 +40,26 @@ val PRIVACY_POINTS = listOf(
 
 @Composable
 fun ConsentScreen(onAccept: () -> Unit) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    AuroraBackground {
         Column(
-            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Before you talk to SwaDe", style = MaterialTheme.typography.headlineSmall)
-            Text("How voice works, and what happens to what you say:", style = MaterialTheme.typography.bodyLarge)
-            PRIVACY_POINTS.forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium) }
-            Text("You can change these anytime in Settings → Privacy.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = onAccept, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("consent-accept")) { Text("I understand, continue") }
+            IconBadge(Icons.Rounded.Shield, size = 56.dp)
+            Text("Your voice, your rules", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+            Text("How voice works, and what happens to what you say:", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            GlassCard(Modifier.fillMaxWidth(), strong = true) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PRIVACY_POINTS.forEach { point ->
+                        Row {
+                            Box(Modifier.padding(top = 8.dp).size(8.dp).clip(CircleShape).background(Brand.Signature))
+                            Text(point, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            }
+            Text("You can change these anytime in Profile → Privacy.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            GradientButton("I understand, continue", onAccept, Modifier.fillMaxWidth().testTag("consent-accept"))
         }
     }
 }

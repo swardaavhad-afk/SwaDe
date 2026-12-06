@@ -207,3 +207,10 @@ user declines / request expires ─► back to PLANNED, nothing done
 - **Confirmations:** consequential actions come back as a `pendingAction` with a `confirmToken` bound to the approval or booking state. They are executed only through the separate decide, cancel and proposal routes, which re-check the token and the risk rules (D52) before calling the existing approval and booking lifecycle.
 - **Speech:** STT is Android `SpeechRecognizer` (text only reaches SwaDe) and TTS is Android `TextToSpeech`. Wake word: Porcupine on the device, in an opt-in microphone foreground service (D54).
 - **App state:** a pure `AssistantMachine` covering idle, wake, listening, processing, speaking, confirmation, executing, completed, error, offline and permission, which is unit-tested.
+
+
+## Android: two apps, one ecosystem (2026-12-06)
+- `android/core` (library): brand design system (palette, glass components, SwaDe mark and wordmark, Partner lockup), shared sign-in (email code, mobile OTP, reset) and account setup, encrypted session storage, `ApiClient` (transport + shared endpoints), `CoreGraph`.
+- `android/app` = **SwaDe** (customers, `app.swade.android`): Home, Assistant (voice), Requests, Profile. Customer endpoints are extensions in `net/CustomerApi.kt`.
+- `android/partner` = **SwaDe Partner** (professionals, `app.swade.partner`): register business, Today (availability, counts, next visit), Jobs (quote requests, bookings with confirm/decline/propose/start/done/cancel, call and navigate), Profile (status, pause/resume, phone). Endpoints in `net/PartnerApi.kt` → `/api/v1/partner/*`.
+- Both apps use the same Supabase accounts and the same backend; no data or status lives only in an app.

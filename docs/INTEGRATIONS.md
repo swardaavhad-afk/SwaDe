@@ -32,6 +32,16 @@ For links that work on any device, edit **Authentication → Emails → Template
 
 Both routes stay supported.
 
+## Mobile number sign-in (Supabase Phone Auth)
+- Built (2026-12-06): Android (welcome → number → 6-digit SMS code → setup), website `/signin` ("Mobile number" tab), change of verified number in the app's Profile (code sent to the new number), `POST /api/v1/account/phone` copies the Supabase-verified number to the profile, `/me` returns it.
+- Shown only when Supabase reports phone sign-in as enabled (`GET /auth/v1/settings`), so nothing appears that can't work. Today it's **off** (`phone_provider_disabled`).
+- Founder setup:
+  1. Pick an SMS provider supported by Supabase (Twilio Verify, MessageBird, Vonage or Textlocal). For Indian numbers, complete **DLT registration** (entity, sender ID/header and the OTP template) with your provider; unregistered SMS to Indian numbers are blocked by carriers.
+  2. Supabase → Authentication → Sign In / Providers → **Phone**: enable, choose the provider, paste its credentials, and set the SMS template to include `{{ .Code }}` (matching your DLT template).
+  3. Optional for testing without sending SMS: in the same page add **test phone numbers** with fixed codes (e.g. `919999999999=123456`). Remove them before launch.
+  4. Rate limits: Authentication → Rate Limits → SMS per hour.
+- One account per number (Supabase enforces unique phones). Signing in with a new number creates the account; setup (name, city, terms) follows.
+
 ## Email delivery
 - Supabase's built-in sender delivers **only to members of your Supabase organisation** and only a few emails per hour. That's fine for founder testing.
 - Before real users: set up custom SMTP (Authentication → Emails → SMTP settings). Resend's free tier with a verified domain is the planned option.

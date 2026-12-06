@@ -32,7 +32,7 @@ class SwadeApp : Application() {
 }
 
 /** Simple manual dependency graph (no DI framework needed at this size). */
-class AppGraph(context: Context) {
+class AppGraph(context: Context) : CoreGraph {
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS) // a voice turn may run the AI read + planner
@@ -41,8 +41,8 @@ class AppGraph(context: Context) {
         .build()
 
     val auth = SupabaseAuth(http, BuildConfig.SUPABASE_URL.trimEnd('/'), BuildConfig.SUPABASE_ANON_KEY)
-    val sessions = SessionManager(SessionStore(PrefsKeyValue(context, "swade_session"), KeystoreSecretBox()), auth)
-    val api = ApiClient(http, BuildConfig.API_BASE_URL, sessions)
+    override val sessions = SessionManager(SessionStore(PrefsKeyValue(context, "swade_session"), KeystoreSecretBox()), auth)
+    override val api = ApiClient(http, BuildConfig.API_BASE_URL, sessions)
     val settings = SettingsStore(context)
     val wake = WakeController(context, PorcupineWakeWordEngine(context, BuildConfig.PICOVOICE_ACCESS_KEY))
     val connectivity = Connectivity(context)

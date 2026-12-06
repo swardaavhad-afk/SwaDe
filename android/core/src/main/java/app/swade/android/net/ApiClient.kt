@@ -27,28 +27,26 @@ class ApiClient(
 
     suspend fun me(): Me = get("/api/v1/me", Me.serializer())
 
-    suspend fun tasks(): TaskList = get("/api/v1/tasks", TaskList.serializer())
+    suspend fun catalog(): Catalog = get("/api/v1/catalog", Catalog.serializer())
 
-    suspend fun task(id: String): TaskDetail = get("/api/v1/tasks/${segment(id)}", TaskDetail.serializer())
+    suspend fun onboarding(body: OnboardingBody): OkBody =
+        post("/api/v1/onboarding", ApiJson.encodeToString(OnboardingBody.serializer(), body), OkBody.serializer())
 
-    suspend fun turn(body: TurnBody): VoiceReply =
-        post("/api/v1/voice/turn", ApiJson.encodeToString(TurnBody.serializer(), body), VoiceReply.serializer())
+    /** Records the number just verified by SMS on the profile (the server reads it from Supabase Auth). */
+    suspend fun syncPhone(): PhoneBody = post("/api/v1/account/phone", "{}", PhoneBody.serializer())
 
-    suspend fun decide(approvalId: String, body: DecideBody): ActionResult =
-        post("/api/v1/approvals/${segment(approvalId)}/decide", ApiJson.encodeToString(DecideBody.serializer(), body), ActionResult.serializer())
-
-    suspend fun cancelBooking(bookingId: String, body: CancelBookingBody): ActionResult =
-        post("/api/v1/bookings/${segment(bookingId)}/cancel", ApiJson.encodeToString(CancelBookingBody.serializer(), body), ActionResult.serializer())
-
-    suspend fun respondToProposal(bookingId: String, body: ProposalBody): ActionResult =
-        post("/api/v1/bookings/${segment(bookingId)}/proposal", ApiJson.encodeToString(ProposalBody.serializer(), body), ActionResult.serializer())
+    /** Save a contact number typed by the user (not SMS-verified), while SMS verification isn't available. */
+    suspend fun saveContactPhone(phone: String): PhoneBody =
+        post("/api/v1/account/phone", "{\"phone\":" + kotlinx.serialization.json.JsonPrimitive(phone).toString() + "}", PhoneBody.serializer())
 
     /** A web page for steps that need the full website (forms, photos). */
     fun webUrl(path: String): String = baseUrl.trimEnd('/') + "/" + path.trimStart('/')
 
-    private suspend fun <T> get(path: String, s: KSerializer<T>): T = send(path, null, s)
+    /** Typed GET on the SwaDe API (used by each app's own endpoint functions). */
+    suspend fun <T> get(path: String, s: KSerializer<T>): T = send(path, null, s)
 
-    private suspend fun <T> post(path: String, json: String, s: KSerializer<T>): T = send(path, json, s)
+    /** Typed POST on the SwaDe API. */
+    suspend fun <T> post(path: String, json: String, s: KSerializer<T>): T = send(path, json, s)
 
     private suspend fun <T> send(path: String, json: String?, s: KSerializer<T>): T {
         if (!configured) throw ApiFailure.NotConfigured("This build has no SwaDe server address.")
@@ -64,7 +62,15 @@ class ApiClient(
                 try {
                     http.newCall(b.build()).execute()
                 } catch (e: IOException) {
-                    throw ApiFailure.Network()
+                    // A pooled connection dropped by the network: retry a READ once on a fresh
+                    // connection. Writes are never retried here (the user retries with the same
+                    // request id, so nothing happens twice).
+                    if (json != null) throw ApiFailure.Network()
+                    try {
+                        http.newCall(b.build()).execute()
+                    } catch (e2: IOException) {
+                        throw ApiFailure.Network()
+                    }
                 }
             }
             res.use {
@@ -84,7 +90,8 @@ class ApiClient(
         throw ApiFailure.Unauthenticated()
     }
 
-    private fun segment(id: String): String {
+    /** Validates an id before it goes into a URL path. */
+    fun segment(id: String): String {
         require(Regex("^[0-9a-fA-F-]{36}$").matches(id)) { "bad id" }
         return id
     }

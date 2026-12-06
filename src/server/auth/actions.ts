@@ -12,7 +12,8 @@ import {
 import { publicEnv } from "@/lib/env";
 import { isAccountsAvailable } from "@/lib/integrations";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getProfile, requireUser } from "./dal";
+import { requireUser } from "./dal";
+import { saveOnboarding } from "./onboarding";
 
 export type AuthFormState =
   | { status: "idle" }
@@ -136,36 +137,10 @@ export async function saveOnboardingAction(_prev: AuthFormState, formData: FormD
   const values = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, String(v)]));
   if (!parsed.success) return { status: "error", fields: fieldErrors(parsed.error), values };
 
-  const d = parsed.data;
-  const supabase = await createSupabaseServerClient();
-  const now = new Date().toISOString();
-  const existing = await getProfile(user.id);
-
-  const { error: profileError } = await supabase
-    .from("profiles")
-    .update({
-      full_name: d.fullName,
-      phone: d.phone,
-      preferred_language: d.preferredLanguage,
-      // Keep the original onboarding time when this form is used from settings.
-      onboarded_at: existing?.onboarded_at ?? now,
-    })
-    .eq("id", user.id);
-
-  const { error: prefError } = await supabase
-    .from("user_preferences")
-    .update({
-      location_label: d.locationLabel ?? (d.locationConsent ? "Current location (approximate)" : null),
-      city: d.city,
-      latitude: d.latitude,
-      longitude: d.longitude,
-      location_consented_at: d.locationConsent ? now : null,
-    })
-    .eq("user_id", user.id);
-
-  if (profileError || prefError) {
-    console.error("onboarding save failed", { profileError: profileError?.code, prefError: prefError?.code });
-    return { status: "error", message: "We couldn't save your details. Please try again.", values };
-  }
+  // A number verified by SMS code (mobile sign-in) wins over a typed one.
+  const { data: authUser } = await (await createSupabaseServerClient()).auth.getUser();
+  const verified = authUser.user?.phone && authUser.user.phone_confirmed_at ? `+${authUser.user.phone.replace(/^\+/, "")}` : null;
+  const saved = await saveOnboarding(user.id, verified ? { ...parsed.data, phone: verified } : parsed.data);
+  if (!saved.ok) return { status: "error", message: saved.message, values };
   redirect(safeNextPath(str(formData, "next"), "/app"));
 }

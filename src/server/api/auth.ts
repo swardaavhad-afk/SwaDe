@@ -17,6 +17,9 @@ export interface ApiUser {
   id: string;
   role: "customer" | "provider" | "operator" | "admin";
   fullName: string | null;
+  onboarded: boolean;
+  /** The mobile number verified with Supabase Auth (E.164), or null. */
+  verifiedPhone: string | null;
 }
 
 /** 4xx from Supabase Auth = the token is invalid/expired/revoked. Status 0 or 5xx = we couldn't check. */
@@ -25,7 +28,12 @@ function isAuthRejection(error: { status?: number; name?: string }): boolean {
   return typeof error.status === "number" && error.status >= 400 && error.status < 500;
 }
 
-export async function withApiUser<T>(req: Request, fn: (user: ApiUser) => Promise<T>): Promise<T> {
+export async function withApiUser<T>(
+  req: Request,
+  fn: (user: ApiUser) => Promise<T>,
+  /** Account setup itself (and /me) must work before onboarding is finished. */
+  opts: { allowNotOnboarded?: boolean } = {},
+): Promise<T> {
   const header = req.headers.get("authorization") ?? "";
   const match = /^Bearer ([A-Za-z0-9._-]{20,4096})$/.exec(header);
   if (!match) throw new ApiError("UNAUTHENTICATED", "Sign in to continue.");
@@ -34,12 +42,16 @@ export async function withApiUser<T>(req: Request, fn: (user: ApiUser) => Promis
   if (!config) throw new ApiError("UNAVAILABLE", "SwaDe isn't configured.");
   const auth = createClient<Database>(config.url, config.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   let userId: string | null = null;
+  let verifiedPhone: string | null = null;
   // supabase-js returns (not throws) network failures; only a real auth rejection means "signed out".
   for (let attempt = 0; attempt < 2 && !userId; attempt++) {
     let rejected = false;
     try {
       const { data, error } = await auth.auth.getUser(token);
-      if (data.user && !error) userId = data.user.id;
+      if (data.user && !error) {
+        userId = data.user.id;
+        verifiedPhone = data.user.phone && data.user.phone_confirmed_at ? `+${data.user.phone.replace(/^\+/, "")}` : null;
+      }
       else if (error && isAuthRejection(error)) rejected = true;
     } catch {
       /* network: retry once, then UNAVAILABLE */
@@ -55,7 +67,7 @@ export async function withApiUser<T>(req: Request, fn: (user: ApiUser) => Promis
     const supabase = await createSupabaseServerClient(); // as this user (RLS)
     const { data: profile } = await supabase.from("profiles").select("role, full_name, onboarded_at").eq("id", uid).maybeSingle();
     if (!profile) throw new ApiError("FORBIDDEN", "This account can't use the app.");
-    if (!profile.onboarded_at) throw new ApiError("NOT_ONBOARDED", "Finish setting up your account on the SwaDe website first.");
-    return fn({ id: uid, role: profile.role, fullName: profile.full_name });
+    if (!profile.onboarded_at && !opts.allowNotOnboarded) throw new ApiError("NOT_ONBOARDED", "Finish setting up your account first.");
+    return fn({ id: uid, role: profile.role, fullName: profile.full_name, onboarded: Boolean(profile.onboarded_at), verifiedPhone });
   });
 }
